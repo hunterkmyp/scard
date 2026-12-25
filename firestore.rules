@@ -1,0 +1,24 @@
+rules_version = '2';
+// S카드 온라인 순위 — Firebase scard-1528c
+// rk/all/s = 전체 순위, rk/day{YYMMDD}/s = 오늘의 원정 순위
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /rk/{board}/s/{id} {
+      allow read: if board.matches('^(all|day[0-9]{6})$');
+      allow create: if board.matches('^(all|day[0-9]{6})$')
+        && request.resource.data.keys().hasOnly(['n', 's', 'r', 'h'])
+        && request.resource.data.keys().hasAll(['n', 's', 'r', 'h'])
+        && request.resource.data.n is string
+        && request.resource.data.n.size() >= 1 && request.resource.data.n.size() <= 12
+        && request.resource.data.s is int
+        && request.resource.data.s >= 1 && request.resource.data.s <= 99999999
+        && request.resource.data.r is int
+        && request.resource.data.r >= 1 && request.resource.data.r <= 99
+        && request.resource.data.h in ['pinkle', 'sky', 'serafina', 'karon'];
+      allow update, delete: if false;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
