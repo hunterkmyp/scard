@@ -1,21 +1,29 @@
 rules_version = '2';
 // S카드 온라인 순위 — Firebase scard-1528c
-// rk/all/s = 전체 순위, rk/day{YYMMDD}/s = 오늘의 원정 순위
+// 로그인 없이 쓰는 규칙 (rank.js 의 KEY 가 비어 있을 때)
+// rk/easy · rk/all(보통) · rk/hard = 난이도별 순위, rk/day{YYMMDD} = 오늘의 원정
 service cloud.firestore {
   match /databases/{database}/documents {
+    function two(n) { return (n < 10 ? '0' : '') + string(n); }
+    function key(t) { return 'day' + two(t.year() % 100) + two(t.month()) + two(t.day()); }
+    // 날짜 순위는 서버 날짜의 앞뒤 하루까지만 (나라마다 다른 시각 때문)
+    function openBoard(b) {
+      return b in ['easy', 'all', 'hard']
+        || b == key(request.time)
+        || b == key(request.time + duration.value(1, 'd'))
+        || b == key(request.time - duration.value(1, 'd'));
+    }
+    function good(d, keys) {
+      return d.keys().hasOnly(keys) && d.keys().hasAll(keys)
+        && d.n is string && d.n.size() >= 1 && d.n.size() <= 12
+        && d.s is int && d.s >= 1 && d.s <= 99999999
+        && d.r is int && d.r >= 1 && d.r <= 99
+        && d.h in ['pinkle', 'sky', 'serafina', 'karon'];
+    }
     match /rk/{board}/s/{id} {
-      allow read: if board.matches('^(all|day[0-9]{6})$');
-      allow create: if board.matches('^(all|day[0-9]{6})$')
-        && request.resource.data.keys().hasOnly(['n', 's', 'r', 'h'])
-        && request.resource.data.keys().hasAll(['n', 's', 'r', 'h'])
-        && request.resource.data.n is string
-        && request.resource.data.n.size() >= 1 && request.resource.data.n.size() <= 12
-        && request.resource.data.s is int
-        && request.resource.data.s >= 1 && request.resource.data.s <= 99999999
-        && request.resource.data.r is int
-        && request.resource.data.r >= 1 && request.resource.data.r <= 99
-        && request.resource.data.h in ['pinkle', 'sky', 'serafina', 'karon'];
-      allow update, delete: if false;
+      allow list: if board.matches('^(easy|all|hard|day[0-9]{6})$') && request.query.limit <= 20;
+      allow create: if openBoard(board) && good(request.resource.data, ['n', 's', 'r', 'h']);
+      allow get, update, delete: if false;
     }
     match /{document=**} {
       allow read, write: if false;

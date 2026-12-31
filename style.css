@@ -284,3 +284,14 @@ input:not([type=range]) { flex: 1; min-width: 0; height: 46px; padding: 0 12px; 
 [data-layout=port] .card-box footer { justify-content: stretch; } [data-layout=port] .card-box footer .btn { flex: 1 1 auto; } [data-layout=port] .card-box footer .main { flex: 1 1 100%; max-width: none; }
 [data-layout=land] .foundations, [data-layout=land] .ult, [data-layout=land] .potions { grid-area: auto; }
 [data-layout=land] .menu-list { grid-template-columns: 1fr 1fr; }
+
+/* ===== 2차: 4색 문양 · 연습 판 · 난이도 ===== */
+.suit4 .card.suit-D, .suit4 .deck-chip.suit-D { color: #a34a00; } .suit4 .card.suit-C, .suit4 .deck-chip.suit-C { color: #0b5c86; }
+.tut { position: absolute; z-index: 940; left: 50%; bottom: calc(18px + var(--sb)); transform: translateX(-50%); width: min(100% - 16px, 620px); display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 12px; background: #163247; border: 2px solid #8fd4ff; box-shadow: 0 12px 34px rgba(0,0,0,.6); }
+.tut > div { flex: 1; } .tut b { color: #ffe2a6; font-variant-numeric: tabular-nums; } .tut .btn { flex: none; }
+[data-layout=port] .tut { bottom: calc(150px + var(--sb)); }
+[data-layout=land] .tut { bottom: calc(8px + var(--sb)); width: calc(100% - var(--col) * 2 - 60px); padding: 7px 10px; gap: 10px; line-height: 1.35; }
+.tut-glow { animation: tut 1s ease-in-out infinite alternate; } @keyframes tut { from { box-shadow: 0 0 0 3px #8fd4ff; } to { box-shadow: 0 0 0 5px #fff2c4, 0 0 24px 6px rgba(143,212,255,.9); } }
+.diff-row { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; font-weight: 700; } .diff-row .seg { flex: 1; max-width: 340px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .pair .btn { padding: 8px 6px; }
+.help > .btn { width: 100%; margin-bottom: 4px; }

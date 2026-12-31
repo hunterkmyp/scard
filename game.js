@@ -389,40 +389,41 @@
   }
   const today = getLocalTodayKey;
 
-  function loadSave() {
-    try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        return {
-          bestRound: parsed.bestRound || 1,
-          bestScore: parsed.bestScore || 0,
-          discovered: Array.isArray(parsed.discovered) ? parsed.discovered : ["color_flip"],
-          streak: parsed.streak || 0,
-          bestStreak: parsed.bestStreak || 0,
-          dailyDate: parsed.dailyDate || "",
-          dailyClears: 0,
-          topRuns: Array.isArray(parsed.topRuns) ? parsed.topRuns : [],
-          achievements: Array.isArray(parsed.achievements) ? parsed.achievements : [],
-          heroWins: parsed.heroWins && typeof parsed.heroWins === "object" ? parsed.heroWins : {},
-          seenHelp: !!parsed.seenHelp, nick: parsed.nick || "", speed: parsed.speed || 1
-        };
-      }
-    } catch (_) {}
-    return { bestRound: 1, bestScore: 0, discovered: ["color_flip"], streak: 0, bestStreak: 0, dailyDate: "", dailyClears: 0, topRuns: [], achievements: [], heroWins: {} };
+  // 저장값 · 가져온 파일은 모두 여기서 검사(모르는 값은 버림)
+  const num = (v, max = 1e12, d = 0) => (Number.isFinite(+v) && v !== null && v !== "" && +v >= 0 ? Math.min(max, +v) : d);
+  const HERO_IDS = ["pinkle", "sky", "serafina", "karon"], DIFFS = {
+    easy: { name: "쉬움", base: 240, grow: 1.36, board: "easy" },
+    normal: { name: "보통", base: 280, grow: 1.45, board: "all" },
+    hard: { name: "어려움", base: 320, grow: 1.52, board: "hard" }
+  };
+  const diffOf = (d) => (Object.hasOwn(DIFFS, d) ? d : "normal"), dateStr = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "");
+  function cleanSave(p) {
+    p = p && typeof p === "object" ? p : {};
+    const list = (v) => (Array.isArray(v) ? v : []), known = new Set([...RELIC_POOL, ...POTION_POOL].map((x) => x.id));
+    return {
+      bestRound: Math.max(1, Math.round(num(p.bestRound, 999, 1))), bestScore: Math.round(num(p.bestScore)),
+      discovered: [...new Set(["color_flip", ...list(p.discovered).filter((x) => known.has(x))])],
+      streak: Math.round(num(p.streak, 9999)), bestStreak: Math.round(num(p.bestStreak, 9999)), dailyDate: dateStr(p.dailyDate),
+      topRuns: list(p.topRuns).filter((r) => r && dateStr(r.date)).map((r) => ({ date: r.date, round: Math.round(num(r.round, 999, 1)), score: Math.round(num(r.score)), hero: HERO_IDS.includes(r.hero) ? r.hero : "pinkle", diff: diffOf(r.diff) })).slice(0, 10),
+      achievements: ACHIEVEMENTS.map((a) => a.id).filter((x) => list(p.achievements).includes(x)),
+      heroWins: Object.fromEntries(HERO_IDS.map((h) => [h, Math.round(num(p.heroWins?.[h], 9999))])),
+      seenHelp: !!p.seenHelp, nick: typeof p.nick === "string" ? p.nick.slice(0, 12) : "", speed: p.speed === 2 ? 2 : 1,
+      diff: diffOf(p.diff), suit4: !!p.suit4, vib: p.vib !== false
+    };
   }
+  function loadSave() { let p = null; try { p = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (_) {} return cleanSave(p); }
   const saveData = loadSave();
   function persistSave() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (_) {}
   }
   function discover(id) {
-    if (id && !saveData.discovered.includes(id)) {
+    if (id && !state.tutorial && !saveData.discovered.includes(id)) {
       saveData.discovered.push(id);
       persistSave();
     }
   }
   function unlockAchievement(id) {
-    if (!saveData.achievements.includes(id)) {
+    if (!state.tutorial && !saveData.achievements.includes(id)) {
       saveData.achievements.push(id);
       persistSave();
       const ach = ACHIEVEMENTS.find((a) => a.id === id);
@@ -435,6 +436,9 @@
   const state = {
     phase: "title",
     daily: false,
+    dailyRanked: false, // 오늘의 원정 첫 판인지
+    diff: "normal",
+    tutorial: null, // 연습 판이면 지금 단계 번호
     shopBought: [],
     lastBonus: 0,
     seed: randomSeedCode(),
@@ -846,7 +850,7 @@
   }
 
   function undo() {
-    if (state.phase !== "play" || state.roundCleared || dragLive) return SoundFX.error();
+    if (state.phase !== "play" || state.roundCleared || dragLive || state.tutorial) return SoundFX.error();
     if (!state.history.length) return SoundFX.error();
     clearPendingTimers();
     Object.assign(state, JSON.parse(state.history.pop()));
@@ -894,7 +898,7 @@
     }
     state.refillsLeft = state.bossGimmick?.id === "stock_limit" ? 2 : 99;
     const pactMult = state.vanguardPact ? 1.18 : 1;
-    state.targetScore = Math.round(280 * Math.pow(1.45, state.round - 1) * (state.isBoss ? 1.15 : 1) * pactMult);
+    state.targetScore = Math.round(DIFFS[state.diff].base * Math.pow(DIFFS[state.diff].grow, state.round - 1) * (state.isBoss ? 1.15 : 1) * pactMult);
     if (state.round > saveData.bestRound) {
       saveData.bestRound = state.round;
       persistSave();
@@ -926,7 +930,7 @@
   }
 
   function scheduleShopIfCleared() {
-    if (state.score >= state.targetScore && !state.roundCleared) {
+    if (!state.tutorial && state.score >= state.targetScore && !state.roundCleared) {
       state.roundCleared = true;
       clearPendingTimers();
       closeInspector();
@@ -1007,7 +1011,7 @@
     if (gain >= 250) unlockAchievement("big_hit");
     state.score += gain;
     state.totalScore += gain;
-    if (state.totalScore > saveData.bestScore) {
+    if (!state.tutorial && state.totalScore > saveData.bestScore) {
       saveData.bestScore = state.totalScore;
       persistSave();
     }
@@ -1090,7 +1094,7 @@
       state.score += flipPts;
       state.totalScore += flipPts;
       addUltCharge(14);
-      if (state.totalScore > saveData.bestScore) {
+      if (!state.tutorial && state.totalScore > saveData.bestScore) {
         saveData.bestScore = state.totalScore;
         persistSave();
       }
@@ -1104,7 +1108,7 @@
     if (state.roundCleared || state.phase !== "play") return false;
     const src = zone === "waste" ? state.waste : zone === "foundation" ? state.foundations[col] : state.tableau[col];
     const cards = zone === "tableau" ? src.slice(idx) : src.slice(-1);
-    if (!cards.length || cards.some((c) => c.chained)) return false;
+    if (!cards.length || cards.some((c) => c.chained) || !tutAllows("card", cards[0].id)) return false;
     const lead = cards[0];
     x = x || window.innerWidth / 2; y = y || window.innerHeight / 2;
     const take = () => { if (zone === "tableau") { src.splice(idx); flipTopIfNeeded(col, x, y); } else src.pop(); };
@@ -1219,7 +1223,7 @@
   }
 
   function runAutoFinish() {
-    if (state.phase !== "play") return;
+    if (state.phase !== "play" || state.tutorial) return;
     if (state.autoFinishTimer) {
       clearInterval(state.autoFinishTimer);
       state.autoFinishTimer = null;
@@ -1412,7 +1416,7 @@
 
   // ==================== 4 Hero Ultimate Finishers (필살기) ====================
   function triggerUltimate() {
-    if (state.roundCleared || state.phase !== "play" || dragLive) return;
+    if (state.roundCleared || state.phase !== "play" || dragLive || !tutAllows("ult")) return;
     const hero = getCurrentHero();
     if (state.ultCharge < 100) {
       openInspector(
@@ -1602,7 +1606,7 @@
     codex: () => { renderCodex(); openM("codexModal"); },
     help: () => openM("helpModal"),
     set: () => { renderSettings(); openM("setModal"); },
-    rank: () => { openM("rankModal"); showRank("all"); }
+    rank: () => { openM("rankModal"); showRank(DIFFS[state.phase === "title" ? saveData.diff : state.diff].board); }
   };
 
   // ==================== 물약 ====================
@@ -1703,7 +1707,7 @@
 
   function createCardEl(card, zone, col, idx, interactive = true) {
     const d = document.createElement("div");
-    d.className = `card ${card.faceUp ? SUIT_COLOR[card.suit] : "face-down"}`;
+    d.className = `card ${card.faceUp ? `${SUIT_COLOR[card.suit]} suit-${card.suit}` : "face-down"}`;
     d.dataset.cardId = card.id;
     if (!card.faceUp) return d;
     if (card.enchant) d.classList.add(`enchant-${card.enchant}`);
@@ -1787,7 +1791,7 @@
   function render(opt = {}) {
     const old = opt.still ? null : snapshotRects();
     const g = Scene.paint(el.scene, state.round);
-    el.roundBadge.textContent = `${state.round}라운드`;
+    el.roundBadge.textContent = state.tutorial ? "연습" : `${state.round}라운드`;
     el.regionBadge.textContent = g.name;
     app.classList.toggle("boss-on", !!state.bossGimmick);
     el.bossBanner.classList.toggle("hidden", !state.bossGimmick);
@@ -1845,8 +1849,9 @@
       el.tableau.appendChild(colEl);
     });
     if (old) animateFrom(old);
-    const stuck = !state.roundCleared && state.score < state.targetScore && !hasProductiveMove();
+    const stuck = !state.tutorial && !state.roundCleared && state.score < state.targetScore && !hasProductiveMove();
     el.deadlockBanner.classList.toggle("hidden", !stuck);
+    tutStep();
     saveRun();
   }
   function dealAnimation() {
@@ -1947,7 +1952,7 @@
   }
 
   function drawFromStock() {
-    if (state.phase !== "play" || state.roundCleared || dragLive) return;
+    if (state.phase !== "play" || state.roundCleared || dragLive || !tutAllows("draw")) return;
     closeInspector();
     if (state.stock.length) {
       saveHistory();
@@ -1973,7 +1978,7 @@
     el.deckPreviewGrid.innerHTML = "";
     [...state.masterDeck].sort((a, b) => SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit) || a.rank - b.rank).forEach((c) => {
       const b = document.createElement("button");
-      b.className = `deck-chip ${SUIT_COLOR[c.suit]} ${sel && sel.id === c.id ? "selected" : ""}`;
+      b.className = `deck-chip suit-${c.suit} ${SUIT_COLOR[c.suit]} ${sel && sel.id === c.id ? "selected" : ""}`;
       b.innerHTML = `${rankStr(c.rank)}${SUIT_SYMBOL[c.suit]}${c.enchant ? `<small>${{ foil: "×2", gold: "금화+2", chain: "×1.6" }[c.enchant]}</small>` : ""}`;
       if (edit) b.onclick = () => { state.selectedDeckCardId = sel && sel.id === c.id ? null : c.id; SoundFX.uiTap(); renderDeckPreview(); };
       el.deckPreviewGrid.appendChild(b);
@@ -2025,7 +2030,7 @@
 
   // ==================== 힌트 ====================
   function showSmartHint() {
-    if (state.roundCleared) return;
+    if (state.roundCleared || state.tutorial) return;
     document.querySelectorAll(".hint-glow").forEach((n) => n.classList.remove("hint-glow"));
     const node = (c) => el.game.querySelector(`[data-card-id="${c.id}"]`), fnd = (s) => el.foundations.querySelector(`[data-suit="${s}"]`);
     const show = (a, b, msg) => { SoundFX.hintPing(); [a, b].forEach((n) => n?.classList.add("hint-glow")); toast(msg); setTimeout(() => document.querySelectorAll(".hint-glow").forEach((n) => n.classList.remove("hint-glow")), 1900); };
@@ -2048,16 +2053,32 @@
 
   // ==================== 저장 · 첫 화면 · 원정 ====================
   const RUN_KEY = "melis_scard_run_v2";
-  const RUN_FIELDS = ["phase", "seed", "daily", "heroId", "ultCharge", "maxRelics", "blessingBonus", "vanguardPact", "omniMoveReady", "endlessMode", "round", "isBoss", "bossGimmick", "refillsLeft", "drawMode", "nextDrawMode", "seedBonus", "rerollCount", "freeRerollUsed", "shuffleCount", "score", "targetScore", "coins", "masterDeck", "stock", "waste", "foundations", "tableau", "relics", "potions", "totalScore", "shopBought", "lastBonus"];
+  const RUN_FIELDS = ["phase", "seed", "daily", "dailyRanked", "diff", "heroId", "ultCharge", "maxRelics", "blessingBonus", "vanguardPact", "omniMoveReady", "endlessMode", "round", "isBoss", "bossGimmick", "refillsLeft", "drawMode", "nextDrawMode", "seedBonus", "rerollCount", "freeRerollUsed", "shuffleCount", "score", "targetScore", "coins", "masterDeck", "stock", "waste", "foundations", "tableau", "relics", "potions", "totalScore", "shopBought", "lastBonus"];
   function saveRun() {
-    if (!["play", "shop", "route", "victory"].includes(state.phase)) return;
+    if (state.tutorial || !["play", "shop", "route", "victory"].includes(state.phase)) return;
     try { localStorage.setItem(RUN_KEY, JSON.stringify(Object.fromEntries(RUN_FIELDS.map((k) => [k, state[k]])))); } catch (_) {}
   }
-  function loadRun() { try { const r = JSON.parse(localStorage.getItem(RUN_KEY)); return r && r.tableau?.length === 7 && r.masterDeck?.length && ["play", "shop", "route", "victory"].includes(r.phase) ? r : null; } catch (_) { return null; } }
+  function cleanRun(r) {
+    if (!r || typeof r !== "object" || !["play", "shop", "route", "victory"].includes(r.phase)) return null;
+    let bad = false;
+    const cards = (a) => { if (!Array.isArray(a) || a.length > 200) { bad = true; return []; } return a.map((c) => { if (!c || !SUITS.includes(c.suit) || !Number.isInteger(c.rank) || c.rank < 1 || c.rank > 13 || !/^[\w.:-]{1,40}$/.test(c.id)) { bad = true; return c; } return { id: c.id, suit: c.suit, rank: c.rank, faceUp: !!c.faceUp, chained: !!c.chained, ts: !!c.ts, fs: !!c.fs, enchant: ["foil", "gold", "chain"].includes(c.enchant) ? c.enchant : null }; }); };
+    const from = (pool, a, max) => (Array.isArray(a) ? a : []).map((x) => pool.find((q) => q.id === x?.id)).filter(Boolean).slice(0, max).map((q) => ({ ...q }));
+    const o = { phase: r.phase, seed: String(r.seed || "").slice(0, 40), heroId: HERO_IDS.includes(r.heroId) ? r.heroId : "pinkle", diff: diffOf(r.diff), drawMode: r.drawMode === 3 ? 3 : 1, nextDrawMode: r.nextDrawMode === 3 ? 3 : 1, round: Math.max(1, Math.round(num(r.round, 999, 1))), maxRelics: Math.round(num(r.maxRelics, 12, 5)), refillsLeft: Math.round(num(r.refillsLeft, 99, 99)) };
+    ["daily", "dailyRanked", "vanguardPact", "omniMoveReady", "endlessMode", "isBoss", "freeRerollUsed"].forEach((k) => { o[k] = !!r[k]; });
+    ["ultCharge", "blessingBonus", "seedBonus", "rerollCount", "shuffleCount", "score", "targetScore", "coins", "totalScore", "lastBonus"].forEach((k) => { o[k] = num(r[k]); });
+    o.bossGimmick = r.bossGimmick ? BOSS_GIMMICKS.find((b) => b.id === r.bossGimmick.id) || null : null;
+    o.relics = from(RELIC_POOL, r.relics, 12); o.potions = from(POTION_POOL, r.potions, 60);
+    o.shopBought = (Array.isArray(r.shopBought) ? r.shopBought : []).filter((x) => typeof x === "string");
+    o.masterDeck = cards(r.masterDeck); o.stock = cards(r.stock); o.waste = cards(r.waste);
+    o.foundations = Object.fromEntries(SUITS.map((k) => [k, cards(r.foundations?.[k])]));
+    o.tableau = Array.isArray(r.tableau) && r.tableau.length === 7 ? r.tableau.map(cards) : null;
+    return bad || !o.tableau || !o.masterDeck.length || !o.targetScore ? null : o;
+  }
+  function loadRun() { try { return cleanRun(JSON.parse(localStorage.getItem(RUN_KEY))); } catch (_) { return null; } }
   const dropRun = () => { try { localStorage.removeItem(RUN_KEY); } catch (_) {} };
 
   function showTitle() {
-    clearPendingTimers(); clearTimeout(state.comboTimer); state.phase = "title"; cancelPotion(); closeInspector();
+    clearPendingTimers(); clearTimeout(state.comboTimer); state.phase = "title"; endTutorial(); cancelPotion(); closeInspector();
     MODALS.forEach((m) => el[m].classList.add("hidden"));
     el.ultCutin.classList.add("hidden");
     app.classList.add("on-title"); el.titleScreen.classList.remove("hidden");
@@ -2065,7 +2086,8 @@
     Scene.paint(el.scene, run ? run.round : 7); // 처음엔 등대섬
     el.continueBtn.classList.toggle("hidden", !run);
     el.newRunBtn.classList.toggle("main", !run);
-    if (run) el.continueInfo.textContent = `${run.round}라운드 ${Scene.region(run.round).name}, ${run.totalScore.toLocaleString()}점`;
+    if (run) el.continueInfo.textContent = `${run.round}라운드 ${Scene.region(run.round).name}, ${run.diff === "normal" ? "" : DIFFS[run.diff].name + ", "}${run.totalScore.toLocaleString()}점`;
+    el.dailyBtn.lastElementChild.textContent = saveData.dailyDate === today() ? "오늘 첫 판을 했습니다. 다시 하면 연습" : "하루 한 판, 모두 같은 카드 배열";
     el.titleBest.textContent = saveData.bestScore ? `최고 기록 ${saveData.bestScore.toLocaleString()}점, ${saveData.bestRound}라운드` : "";
     SoundFX.setBGMMode("title");
   }
@@ -2081,8 +2103,8 @@
   function openStarter(daily) {
     pickDaily = daily;
     el.starterTitle.textContent = daily ? "오늘의 원정" : "함께 떠날 영웅";
-    el.starterSub.textContent = (daily ? "오늘은 모두 같은 카드 배열로 겨룹니다. " : "영웅마다 시작 물품과 필살기가 다릅니다. ") + (loadRun() ? "진행 중인 원정은 사라집니다." : "");
-    el.seedRow.classList.toggle("hidden", daily); el.seedInput.value = "";
+    el.starterSub.textContent = (daily ? (saveData.dailyDate === today() ? "오늘 첫 판은 이미 했습니다. 이번 판은 오늘 순위에 오르지 않습니다. " : "모두 같은 카드 배열로 겨룹니다. 오늘 순위에는 첫 판만 오르고, 영웅을 고르면 첫 판이 시작됩니다. ") : "영웅마다 시작 물품과 필살기가 다릅니다. ") + (loadRun() ? "진행 중인 원정은 사라집니다." : "");
+    el.seedRow.classList.toggle("hidden", daily); el.diffRow.classList.toggle("hidden", daily); paintDiff(); el.seedInput.value = "";
     el.starterGrid.innerHTML = "";
     STARTER_DECKS.forEach((h) => {
       const b = document.createElement("button"), wins = saveData.heroWins?.[h.id] || 0; b.className = "starter-item";
@@ -2092,26 +2114,30 @@
     });
     openM("starterModal");
   }
+  const paintDiff = () => [...el.diffSeg.children].forEach((b) => b.classList.toggle("on", b.dataset.v === saveData.diff));
+  el.diffSeg.onclick = (e) => { const v = e.target.dataset?.v; if (!v) return; saveData.diff = diffOf(v); persistSave(); SoundFX.uiTap(); paintDiff(); };
   function startRun(h) {
-    clearPendingTimers();
+    clearPendingTimers(); endTutorial();
+    const first = pickDaily && saveData.dailyDate !== today();
+    if (first) { saveData.dailyDate = today(); persistSave(); }
     Object.assign(state, {
-      seed: pickDaily ? `DAILY-${today()}` : el.seedInput.value.trim() || randomSeedCode(), daily: pickDaily, heroId: h.id, ultCharge: 35, maxRelics: 5, blessingBonus: 0,
-      vanguardPact: false, omniMoveReady: false, endlessMode: false, round: 1, coins: h.coins, drawMode: h.drawMode, nextDrawMode: h.drawMode, totalScore: 0, seedBonus: 0, shopBought: [], posted: false, phase: "play",
+      seed: pickDaily ? `DAILY-${today()}` : el.seedInput.value.trim().replace(/^DAILY-/i, "D-") || randomSeedCode(), daily: pickDaily, dailyRanked: first, diff: pickDaily ? "normal" : saveData.diff, heroId: h.id, ultCharge: 35, maxRelics: 5, blessingBonus: 0,
+      vanguardPact: false, omniMoveReady: false, endlessMode: false, round: 1, coins: h.coins, drawMode: h.drawMode, nextDrawMode: h.drawMode, totalScore: 0, seedBonus: 0, shopBought: [], dayPosted: false, phase: "play",
       relics: h.relicIds.map((id) => ({ ...RELIC_POOL.find((r) => r.id === id) })), potions: h.potionIds.map((id) => ({ ...POTION_POOL.find((p) => p.id === id) })), masterDeck: createMasterDeck()
     });
     [...h.relicIds, ...h.potionIds].forEach(discover);
     MODALS.forEach((m) => el[m].classList.add("hidden"));
     leaveTitle(); dealRound();
-    if (!saveData.seenHelp) { saveData.seenHelp = true; persistSave(); setTimeout(() => openM("helpModal"), 1300); }
   }
 
   const statHtml = (a) => a.map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join("");
   function endGame(reason, won) {
     if (state.phase === "end") return;
+    if (state.tutorial) return showTitle();
     clearPendingTimers(); clearTimeout(state.comboTimer); cancelPotion(); closeInspector(); dropRun();
     state.phase = "end"; saveData.streak = 0;
     const record = state.totalScore > 0 && !(saveData.topRuns || []).some((r) => r.score >= state.totalScore);
-    saveData.topRuns = [...(saveData.topRuns || []), { date: today(), round: state.round, score: state.totalScore, hero: state.heroId }].sort((a, b) => b.score - a.score).slice(0, 10);
+    saveData.topRuns = [...(saveData.topRuns || []), { date: today(), round: state.round, score: state.totalScore, hero: state.heroId, diff: state.diff }].sort((a, b) => b.score - a.score).slice(0, 10);
     persistSave();
     if (!won) SoundFX.lose();
     SoundFX.setBGMMode("title");
@@ -2121,7 +2147,7 @@
     el.endStats.innerHTML = statHtml([["총점", state.totalScore.toLocaleString()], ["도달", `${state.round}라운드`], ["내 최고", saveData.bestScore.toLocaleString()]]);
     el.nickInput.value = saveData.nick || "";
     const can = state.totalScore > 0; el.postRow.classList.toggle("hidden", !can);
-    el.postBtn.disabled = false; el.postNote.textContent = can && state.daily ? "오늘의 원정 순위와 전체 순위에 함께 올라갑니다." : "";
+    el.postBtn.disabled = false; el.postNote.textContent = !can ? "" : state.dailyRanked ? "오늘의 원정 순위와 보통 순위에 함께 올라갑니다." : `${DIFFS[state.diff].name} 순위에 올라갑니다.`;
     openM("endModal", true);
   }
   el.postBtn.onclick = async () => {
@@ -2131,27 +2157,75 @@
     const rec = { n, s: state.totalScore, r: Math.min(99, state.round), h: state.heroId };
     el.postBtn.disabled = true; el.postNote.textContent = "올리는 중입니다.";
     try {
-      await SCARD_RANK.post("all", rec);
-      if (state.daily) await SCARD_RANK.post("day" + state.seed.slice(8).replace(/-/g, ""), rec).catch(() => {});
-      el.postNote.textContent = "순위에 올렸습니다."; el.postRow.classList.add("hidden"); SoundFX.award();
-    } catch (_) { el.postBtn.disabled = false; el.postNote.textContent = "순위 서버에 연결하지 못했습니다. 기록은 이 기기에 남아 있습니다."; SoundFX.error(); }
+      if (state.dailyRanked && !state.dayPosted) { await SCARD_RANK.post(SCARD_RANK.dayBoard(state.seed.slice(6)), rec); state.dayPosted = true; }
+      const done = await SCARD_RANK.post(DIFFS[state.diff].board, rec);
+      el.postNote.textContent = done === "kept" ? "순위에 더 높은 내 기록이 있어 그대로 두었습니다." : "순위에 올렸습니다."; el.postRow.classList.add("hidden"); SoundFX.award();
+    } catch (e) { el.postBtn.disabled = false; el.postNote.textContent = `${e.status === 403 ? "순위 서버가 기록을 받지 않았습니다. 30초 뒤에 다시 눌러 보세요." : "순위 서버에 연결하지 못했습니다."} 기록은 이 기기에 남아 있습니다.`; SoundFX.error(); }
   };
   async function showRank(tab) {
     [...el.rankSeg.children].forEach((b) => b.classList.toggle("on", b.dataset.v === tab));
     const list = el.rankList, msg = (t) => { list.innerHTML = `<li class="msg">${t}</li>`; };
     const put = (rows) => { if (!rows.length) return msg("아직 기록이 없습니다."); list.innerHTML = ""; rows.forEach((r, i) => { const li = document.createElement("li"); li.innerHTML = `<span>${i + 1}</span><b></b><span>${r.r}라운드</span><strong>${r.s.toLocaleString()}</strong>`; li.querySelector("b").textContent = r.n; list.appendChild(li); }); };
     showRank.tab = tab;
-    if (tab === "me") return put((saveData.topRuns || []).map((r) => ({ n: r.date, r: r.round, s: r.score })));
+    if (tab === "me") return put((saveData.topRuns || []).map((r) => ({ n: r.diff === "normal" ? r.date : `${r.date} ${DIFFS[r.diff].name}`, r: r.round, s: r.score })));
     msg("불러오는 중입니다.");
-    try { const rows = await SCARD_RANK.top(SCARD_RANK.board(tab === "day")); if (showRank.tab === tab) put(rows); } catch (_) { if (showRank.tab === tab) msg("순위 서버에 연결하지 못했습니다."); }
+    try { const rows = await SCARD_RANK.top(tab === "day" ? SCARD_RANK.dayBoard(today()) : tab); if (showRank.tab === tab) put(rows); } catch (_) { if (showRank.tab === tab) msg("순위 서버에 연결하지 못했습니다."); }
   }
+
+  // ==================== 연습 판 (정해진 카드로 여섯 단계) ====================
+  const byId = (id) => el.game.querySelector(`[data-card-id="${id}"]`);
+  const TUT = [
+    { kind: "card", id: "t_H9", on: () => byId("t_H9"), text: "빛나는 9를 눌러 보세요. 검은 10 밑으로 저절로 갑니다. 줄에는 빨강과 검정을 번갈아, 하나씩 작은 수로 놓습니다.", ok: () => state.tableau[2].length > 1 },
+    { kind: "card", id: "t_C8", on: () => byId("t_C8"), text: "이번에는 검은 8을 끌어서 빨간 9 위에 놓아 보세요. 눌러도 됩니다.", ok: () => state.tableau[2].length > 2 },
+    { kind: "card", id: "t_D1", on: () => byId("t_D1"), text: "뒤집혀 나온 A를 누르세요. A부터 K까지 같은 문양을 문양 칸에 모으면 점수가 큽니다.", ok: () => state.foundations.D.length > 0 },
+    { kind: "draw", on: () => el.stockSlot, text: "줄에서 더 옮길 카드가 없으면 덱을 눌러 새 카드를 뽑습니다.", ok: () => state.waste.length > 0 },
+    { kind: "card", id: "t_D2", on: () => byId("t_D2"), text: "뽑은 2도 문양 칸에 올리세요. 점수를 잇달아 내면 콤보가 올라 점수가 불어납니다.", ok: () => state.foundations.D.length > 1 },
+    { kind: "ult", on: () => el.ultBtn, enter: () => { state.ultCharge = 100; }, text: "점수를 내면 영웅의 게이지가 찹니다. 가득 찬 필살기를 눌러 보세요.", ok: () => state.ultCharge < 100 }
+  ];
+  function tutAllows(kind, id) {
+    if (!state.tutorial) return true;
+    const t = TUT[state.tutorial - 1]; return !!t && t.kind === kind && (kind !== "card" || t.id === id);
+  }
+  function tutStep() {
+    if (!state.tutorial) return;
+    let t = TUT[state.tutorial - 1];
+    while (t && t.ok()) { state.tutorial++; t = TUT[state.tutorial - 1]; if (t?.enter) { t.enter(); return render({ still: true }); } }
+    document.querySelectorAll(".tut-glow").forEach((n) => n.classList.remove("tut-glow"));
+    t?.on()?.classList.add("tut-glow");
+    el.tutCount.textContent = t ? `${state.tutorial} / ${TUT.length}` : "연습 끝";
+    el.tutText.textContent = t ? t.text : "위쪽의 목표 점수를 넘기면 상점을 거쳐 다음 지역으로 갑니다. 유물과 물약을 모아 9라운드의 말라카르를 막아 주세요.";
+    el.tutBtn.textContent = t ? "건너뛰기" : "원정 떠나기"; el.tutBtn.classList.toggle("main", !t);
+    el.tutBar.classList.remove("hidden");
+  }
+  function endTutorial() { state.tutorial = null; el.tutBar.classList.add("hidden"); document.querySelectorAll(".tut-glow").forEach((n) => n.classList.remove("tut-glow")); }
+  function startTutorial(daily = false) {
+    saveRun(); clearPendingTimers(); pickDaily = daily;
+    saveData.seenHelp = true; persistSave();
+    const c = (t, up = true) => ({ id: `t_${t}`, suit: t[0], rank: +t.slice(1), faceUp: up, enchant: null });
+    const tableau = [[c("D1", false), c("H9")], [c("C8")], [c("S10")], [c("C3", false), c("H13")], [c("H4", false), c("S6")], [c("S2", false), c("C11")], [c("D7", false), c("S12")]];
+    const stock = [c("H5", false), c("C9", false), c("D2", false)];
+    Object.assign(state, {
+      tutorial: 1, phase: "play", seed: "TUTORIAL", daily: false, dailyRanked: false, diff: "normal", heroId: "pinkle", ultCharge: 35, maxRelics: 5, blessingBonus: 0, vanguardPact: false, omniMoveReady: false, endlessMode: false,
+      round: 1, isBoss: false, bossGimmick: null, refillsLeft: 99, coins: 0, drawMode: 1, nextDrawMode: 1, score: 0, totalScore: 0, targetScore: 500, seedBonus: 0, combo: 1, roundCleared: false, activePotionIndex: -1, history: [],
+      relics: [], potions: [], tableau, stock, waste: [], foundations: { H: [], D: [], S: [], C: [] }, masterDeck: [...tableau.flat(), ...stock].map((x) => ({ ...x }))
+    });
+    MODALS.forEach((m) => el[m].classList.add("hidden"));
+    leaveTitle(); SoundFX.setBGMMode(Scene.region(1).bgm); SoundFX.shuffle(); render({ still: true });
+  }
+  // 처음 켠 사람은 연습 판부터
+  const begin = (daily) => (saveData.seenHelp ? openStarter(daily) : startTutorial(daily));
+  el.tutBtn.onclick = () => { const d = pickDaily; showTitle(); openStarter(d); };
+  el.tutOpenBtn.onclick = () => startTutorial(false);
 
   // ==================== 설정 ====================
   const isTouch = matchMedia("(pointer: coarse)").matches, root = document.documentElement;
   const canFull = !!root.requestFullscreen, isFull = () => !!document.fullscreenElement;
   function renderSettings() {
     const a = SoundFX.getConfig(); el.volMusic.value = a.muted ? 0 : a.music * 100; el.volSfx.value = a.muted ? 0 : a.sfx * 100;
-    el.drawSeg.parentElement.classList.toggle("hidden", state.phase !== "play");
+    el.drawSeg.parentElement.classList.toggle("hidden", state.phase !== "play" || !!state.tutorial);
+    [...el.suitSeg.children].forEach((b) => b.classList.toggle("on", (b.dataset.v === "4") === saveData.suit4));
+    [...el.vibSeg.children].forEach((b) => b.classList.toggle("on", (b.dataset.v === "1") === saveData.vib));
+    el.vibRow.classList.toggle("hidden", !(isTouch && navigator.vibrate));
     [...el.drawSeg.children].forEach((b) => b.classList.toggle("on", +b.dataset.v === state.nextDrawMode));
     [...el.speedSeg.children].forEach((b) => b.classList.toggle("on", +b.dataset.v === state.speed));
     el.fullRow.classList.toggle("hidden", !canFull); el.fullBtn.textContent = isFull() ? "전체화면 끄기" : "전체화면";
@@ -2166,6 +2240,33 @@
     renderSettings(); render({ still: true });
   };
   el.speedSeg.onclick = (e) => { const v = +e.target.dataset?.v; if (!v) return; state.speed = v; saveData.speed = v; persistSave(); SoundFX.uiTap(); renderSettings(); };
+  el.suitSeg.onclick = (e) => { const v = e.target.dataset?.v; if (!v) return; saveData.suit4 = v === "4"; persistSave(); app.classList.toggle("suit4", saveData.suit4); SoundFX.uiTap(); renderSettings(); };
+  el.vibSeg.onclick = (e) => { const v = e.target.dataset?.v; if (!v) return; saveData.vib = v === "1"; persistSave(); SoundFX.foundation(); renderSettings(); };
+  app.classList.toggle("suit4", saveData.suit4);
+  // 진동: 소리를 내는 순간에 함께(안드로이드만 됨)
+  Object.entries({ cardPick: 8, foundation: 14, chainBreak: 40, error: [18, 40, 18], roundClear: [30, 50, 60], ultimateCast: [40, 40, 90] }).forEach(([k, p]) => {
+    const play = SoundFX[k]; SoundFX[k] = (...a) => { play(...a); if (isTouch && saveData.vib) navigator.vibrate?.(p); };
+  });
+
+  // ==================== 기록 내보내기 · 가져오기 ====================
+  el.exportBtn.onclick = () => {
+    saveRun(); let run = null; try { run = JSON.parse(localStorage.getItem(RUN_KEY)); } catch (_) {}
+    const url = URL.createObjectURL(new Blob([JSON.stringify({ app: "scard", v: 1, date: today(), save: saveData, run })], { type: "application/json" }));
+    const a = document.createElement("a"); a.href = url; a.download = `scard-${today()}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000); toast("기록 파일을 저장했습니다");
+  };
+  el.importBtn.onclick = () => el.importFile.click();
+  el.importFile.onchange = async () => {
+    const f = el.importFile.files[0]; el.importFile.value = ""; if (!f) return;
+    let j = null; try { if (f.size < 2e6) j = JSON.parse(await f.text()); } catch (_) {}
+    if (j?.app !== "scard" || !j.save || typeof j.save !== "object") { SoundFX.error(); return toast("S카드 기록 파일이 아닙니다"); }
+    const save = cleanSave(j.save), run = cleanRun(j.run);
+    openInspector("이 기록으로 바꿀까요?", `${dateStr(j.date) || "날짜 모름"}, 최고 ${save.bestScore.toLocaleString()}점. 이 기기의 기록과 진행 중인 원정은 사라집니다.`, "바꾸기", "danger", () => {
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); if (run) localStorage.setItem(RUN_KEY, JSON.stringify(run)); else localStorage.removeItem(RUN_KEY); } catch (_) { return toast("이 브라우저에는 저장할 수 없습니다"); }
+      location.reload();
+    });
+  };
+
   const goFull = () => root.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
   el.fullBtn.onclick = () => (isFull() ? (offFull = true, document.exitFullscreen()) : (offFull = false, goFull()));
   let offFull = false; // 폰은 손을 대면 전체화면, 설정에서 끈 경우만 예외
@@ -2178,8 +2279,8 @@
   ["menuModal", "setModal", "helpModal", "deckModal", "codexModal", "rankModal", "starterModal"].forEach((id) => el[id].addEventListener("click", (e) => { if (e.target === el[id]) closeM(id); }));
   el.rankSeg.onclick = (e) => { if (e.target.dataset?.v) { SoundFX.uiTap(); showRank(e.target.dataset.v); } };
   el.continueBtn.onclick = continueRun;
-  el.newRunBtn.onclick = () => openStarter(false);
-  el.dailyBtn.onclick = () => openStarter(true);
+  el.newRunBtn.onclick = () => begin(false);
+  el.dailyBtn.onclick = () => begin(true);
   el.menuBtn.onclick = () => openM("menuModal");
   el.deckBtn.onclick = openDeck; el.shopDeckBtn.onclick = openDeck;
   el.toTitleBtn.onclick = () => { saveRun(); showTitle(); };
@@ -2226,6 +2327,5 @@
   state.speed = saveData.speed || 1;
   layout(); showTitle();
   document.fonts?.ready.then(relayout);
-  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
-  if (location.hash === "#dev") window.DEV = { state, render, startRun, STARTER_DECKS, moveCardsTo, drawFromStock, canStackFoundation, canStackTableau, getLayout: () => ({ ...L }), endGame, openShop, dealRound, triggerUltimate, hasProductiveMove, stepOneFoundationMove, RELIC_POOL, POTION_POOL, BOSS_GIMMICKS, bossFor };
+  if (location.hash === "#dev" && location.protocol !== "https:") window.DEV = { state, cleanSave, cleanRun, DIFFS, render, startRun, STARTER_DECKS, moveCardsTo, drawFromStock, canStackFoundation, canStackTableau, getLayout: () => ({ ...L }), endGame, openShop, dealRound, triggerUltimate, hasProductiveMove, stepOneFoundationMove, RELIC_POOL, POTION_POOL, BOSS_GIMMICKS, bossFor };
 })();
