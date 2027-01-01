@@ -30,7 +30,7 @@ const SoundFX = (() => {
     if (playing !== want) { playing = want; bgm.src = `assets/music/${want}.mp3`; }
     bgm.volume = 0;
     blocked = false;
-    bgm.play().then(() => fade(vol(), 700)).catch((e) => { blocked = e.name === "NotAllowedError"; }); // 폰은 손을 뗄 때부터 소리를 허락함
+    bgm.play().then(() => { if (playing === want) fade(vol(), 700); else if (!document.hidden) { bgm.pause(); begin(); } }).catch((e) => { blocked = e.name === "NotAllowedError"; }); // 폰은 손을 뗄 때부터 소리를 허락함
   }
   bgm.addEventListener("ended", () => {
     if (want === "victory") want = "shop";

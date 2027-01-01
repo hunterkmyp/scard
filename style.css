@@ -313,3 +313,22 @@ input:not([type=range]) { flex: 1; min-width: 0; height: 46px; padding: 0 12px; 
 .end-record { margin-top: 14px; }
 /* 본 프로그램(Total Local Tool) 안에서는 오른쪽 아래 [메뉴] 손잡이 자리를 비움 */
 .hosted [data-layout=web] .side-b { padding-bottom: 60px; } .hosted [data-layout=land] .game { padding-bottom: 52px; } .hosted [data-layout=port] .side-b { padding-bottom: 52px; }
+
+/* ===== 5차: 유물 · 물약이 많거나 창이 낮아도 단추가 밀려나지 않게 ===== */
+[data-layout=web] .status, [data-layout=web] .boss, [data-layout=web] .ult, [data-layout=web] .acts { flex: none; }
+[data-layout=web] .goal-num { flex-wrap: wrap; row-gap: 0; }
+[data-layout=web] .relics, [data-layout=web] .potions { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #96703a transparent; }
+[data-layout=web] .potion-slots.many { flex-flow: row wrap; } [data-layout=web] .many .potion-btn { width: 46px; justify-content: center; padding: 6px; } [data-layout=web] .many .potion-btn span { display: none; }
+@media (max-height: 760px) {
+  [data-layout=web] .side { gap: 12px; padding-block: 12px; } [data-layout=web] .status { gap: 8px 10px; } [data-layout=web] .goal-num strong { font-size: 2em; }
+  [data-layout=web] .relic-slots { flex-flow: row wrap; } [data-layout=web] .relic-chip { width: 46px; justify-content: center; padding: 6px; } [data-layout=web] .relic-chip span { display: none; } [data-layout=web] .relic-empty { width: 46px; height: 44px; }
+  [data-layout=web] .ult img { height: 15vh; } [data-layout=web] .ult-gauge { top: 15vh; } [data-layout=web] .ult > span { padding: 6px 10px; } [data-layout=web] .act { min-height: 44px; }
+  [data-layout=web] .boss { padding: 6px; } [data-layout=web] .boss img { width: 46px; height: 56px; }
+}
+[data-layout=port] .relics { min-width: 0; } [data-layout=port] .relic-slots { flex: 1; min-width: 0; } [data-layout=port] .relic-chip, [data-layout=port] .relic-empty { flex: 0 1 44px; min-width: 0; } [data-layout=port] .goal-num { white-space: nowrap; } [data-layout=port] .goal { min-width: 0; } [data-layout=port] .track { min-width: 0; }
+[data-layout=land] .goal-num { white-space: nowrap; }
+@media (max-height: 345px) { [data-layout=land] .relic-chip, [data-layout=land] .relic-empty { width: 27px; height: 27px; padding: 0; } [data-layout=land] .relic-slots { gap: 3px; } [data-layout=land] .relic-chip i { font-size: 16px; } [data-layout=land] .act { height: 36px; } }
+@media (max-width: 640px) { [data-layout=land] .status { gap: 9px; } [data-layout=land] .where b { display: none; } }
+[data-layout=land] .fan { width: min(88vh, 46vw); flex: 0 1 auto; } [data-layout=land] .title { gap: clamp(16px, 4vw, 60px); } [data-layout=land] .title-copy { flex: none; width: min(48%, 380px); }
+@media (max-height: 700px) { [data-layout=port] .fan { width: min(70vw, 40vh); } }
+.end-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } .end-stats div { min-width: 0; } .end-stats b { font-size: clamp(14px, 4.3vw, 1.45em); overflow-wrap: anywhere; }

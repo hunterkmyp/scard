@@ -184,8 +184,8 @@
       choices: [
         {
           title: "⚡ 번개에 맡기기",
-          desc: "절반 남짓한 확률(55%)로 희귀나 전설 유물을 얻습니다. 실패하면 금화 5개를 잃고 연쇄의 룬석을 얻습니다.",
-          canPick: () => true,
+          desc: "절반 남짓한 확률(55%)로 희귀나 전설 유물을 얻습니다. 실패하면 금화 5개를 잃고 연쇄의 룬석을 얻습니다. 빈 유물 칸이 있어야 합니다.",
+          canPick: (s) => s.relics.length < s.maxRelics,
           apply: (s, rng) => {
             const avail = RELIC_POOL.filter((r) => !hasRelic(r.id) && (r.rarity === "rare" || r.rarity === "legendary"));
             if (rng() < 0.55 && avail.length && s.relics.length < s.maxRelics) {
@@ -499,7 +499,7 @@
     daily: false,
     dailyRanked: false, // 오늘의 원정 첫 판인지
     diff: "normal",
-    beacon: false, duel: false, openCombo: false, // 사건에서 받은 다음 라운드 효과
+    beacon: false, duel: false, openCombo: false, comboHold: false, // 사건에서 받은 다음 라운드 효과
     log: [], hit: { p: 0, r: 0, t: "" }, // 원정 기록
     tutorial: null, // 연습 판이면 지금 단계 번호
     shopBought: [],
@@ -905,7 +905,7 @@
       hit: state.hit,
       coins: state.coins,
       refillsLeft: state.refillsLeft,
-      combo: state.combo,
+      combo: state.combo, comboHold: state.comboHold,
       potions: state.potions,
       relics: state.relics,
       masterDeck: state.masterDeck,
@@ -922,7 +922,7 @@
     if (!state.history.length) return SoundFX.error();
     clearPendingTimers();
     Object.assign(state, JSON.parse(state.history.pop()));
-    if (state.combo > 1) startComboClock(); // 되돌려도 콤보가 멈춰 있지 않게
+    if (state.combo > 1 && !state.comboHold) startComboClock(); // 되돌려도 콤보가 멈춰 있지 않게
     state.activePotionIndex = -1;
     el.potionBanner.classList.add("hidden");
     closeInspector();
@@ -943,6 +943,7 @@
     state.history = [];
     state.score = 0;
     state.combo = state.openCombo ? 3 : 1;
+    state.comboHold = state.openCombo; // 첫 점수를 낼 때까지 콤보를 붙들어 둠(이어하기에도 저장)
     state.openCombo = false;
     state.rerollCount = 0;
     state.freeRerollUsed = false;
@@ -1024,6 +1025,7 @@
   }
 
   function startComboClock() {
+    state.comboHold = false;
     clearTimeout(state.comboTimer);
     const comboMs = 6000; // 폰에서도 쫓기지 않게 6초
     state.comboTimer = setTimeout(() => { state.combo = 1; paintCombo(); }, comboMs);
@@ -1115,6 +1117,8 @@
     scheduleShopIfCleared();
   }
 
+  // 잠시 뒤 알림: 그사이 원정을 나갔으면 띄우지 않음
+  const later = (fn, ms) => { const log = state.log; setTimeout(() => { if (state.phase !== "title" && state.log === log) fn(); }, ms); };
   function toast(text, ms = 2300) {
     document.querySelectorAll(".toast").forEach((n) => n.remove());
     const d = document.createElement("div");
@@ -1336,6 +1340,22 @@
     return reachable;
   }
 
+  // 문양 칸의 카드를 줄로 내리면 다른 카드를 놓을 수 있는지
+  function findUnbank() {
+    const waste = getReachableWasteCards().filter(Boolean);
+    for (const k of SUITS) {
+      const f = state.foundations[k][state.foundations[k].length - 1]; if (!f) continue;
+      for (let d = 0; d < 7; d++) {
+        const dest = state.tableau[d]; if (!dest.length || !fitsTableau(f, dest[dest.length - 1])) continue;
+        if (waste.some((c) => fitsTableau(c, f))) return { card: f, col: d };
+        for (let c = 0; c < 7; c++) {
+          const pile = state.tableau[c]; if (c === d) continue;
+          for (let i = 0; i < pile.length; i++) if (pile[i].faceUp && !pile.slice(i).some((q) => q.chained) && (i === 0 || !pile[i - 1].faceUp) && fitsTableau(pile[i], f)) return { card: f, col: d };
+        }
+      }
+    }
+    return null;
+  }
   function hasProductiveMove() {
     const canPlaySingle = (card) => {
       if (canStackFoundation(card, card.suit)) return true;
@@ -1372,7 +1392,7 @@
         }
       }
     }
-    return false;
+    return !!findUnbank();
   }
 
 
@@ -1805,7 +1825,7 @@
     state.relics.forEach((r, idx) => {
       const b = document.createElement("button"), sell = Math.max(1, Math.floor((r.cost || 10) / 2));
       b.className = `relic-chip rarity-${r.rarity || "common"}`; b.dataset.relic = r.id;
-      b.innerHTML = `<i>${r.icon}</i><span>${r.name}</span>`; b.setAttribute("aria-label", r.name);
+      b.innerHTML = `<i>${r.icon}</i><span>${r.name}</span>`; b.setAttribute("aria-label", r.name); b.title = r.name;
       const extra = r.id === "growing_seed" ? ` (지금 +${state.seedBonus}점)` : "";
       b.onclick = () => { SoundFX.uiTap(); openInspector(`${r.icon} ${r.name}`, r.desc + extra, `금화 ${sell}에 팔기`, "danger", () => {
         saveHistory(); state.relics.splice(idx, 1); state.coins += sell; SoundFX.coin(); render(); syncShop();
@@ -1826,10 +1846,11 @@
   }
   function renderPotions() {
     el.potionSlots.innerHTML = state.potions.length ? "" : `<span class="none">가진 물약이 없습니다</span>`;
+    el.potionSlots.classList.toggle("many", state.potions.length > 4);
     state.potions.forEach((p, i) => {
       const b = document.createElement("button");
       b.className = `potion-btn ${state.activePotionIndex === i ? "active" : ""}`;
-      b.innerHTML = `<i>${p.icon}</i><span>${p.name}</span>`; b.setAttribute("aria-label", p.name);
+      b.innerHTML = `<i>${p.icon}</i><span>${p.name}</span>`; b.setAttribute("aria-label", p.name); b.title = p.name;
       b.onclick = () => usePotion(i);
       el.potionSlots.appendChild(b);
     });
@@ -1864,6 +1885,8 @@
     });
   }
 
+  // 100만부터는 만 단위로 줄여 씀. 점수는 내림, 목표는 올림이라 통과한 것처럼 보이지 않음
+  const short = (n, up) => (n < 1e6 ? n.toLocaleString() : n < 1e10 ? `${Math[up ? "ceil" : "floor"](n / 1e4).toLocaleString()}만` : `${Math[up ? "ceil" : "floor"](n / 1e8).toLocaleString()}억`);
   function render(opt = {}) {
     if (dragLive) { dragLive = false; clearDropHighlights(); } // 끌던 카드가 새로 그려지므로 끌기를 끝냄
     const old = opt.still ? null : snapshotRects();
@@ -1878,8 +1901,8 @@
       el.bossTitleText.textContent = b.name;
       el.bossDescText.textContent = b.desc + (b.id === "stock_limit" ? ` (남은 횟수 ${state.refillsLeft})` : "");
     }
-    el.scoreText.textContent = state.score.toLocaleString();
-    el.targetText.textContent = `/ ${state.targetScore.toLocaleString()}`;
+    el.scoreText.textContent = short(state.score);
+    el.targetText.textContent = `/ ${short(state.targetScore, true)}`;
     el.progressFill.style.width = `${Math.min(100, (state.score / state.targetScore) * 100)}%`;
     el.coinText.textContent = state.coins;
     paintCombo();
@@ -1954,6 +1977,7 @@
   function openShop() {
     if (state.phase !== "play") return;
     closeInspector(); cancelPotion(); logRound();
+    MODALS.forEach((m) => el[m].classList.add("hidden")); // 통과하는 순간 연 메뉴 · 설정이 상점 뒤에 남지 않게
     const h = state.heroId, was = [gearOpen(h, 1), backOpen(h), gearOpen(h, 2)];
     saveData.heroBest[h] = Math.max(saveData.heroBest[h], state.round); persistSave();
     setTimeout(() => {
@@ -1986,8 +2010,8 @@
     if (state.duel) {
       state.duel = false;
       const pool = RELIC_POOL.filter((r) => r.rarity === "rare" && !hasRelic(r.id)), won = pool[Math.floor(makeRng(`${state.seed}:duel:${state.round}`)() * pool.length)];
-      if (won && state.relics.length < state.maxRelics) { state.relics.push({ ...won }); discover(won.id); setTimeout(() => toast(`결투 승리: ${won.name}`, 3000), 900); }
-      else { state.coins += 20; setTimeout(() => toast("유물 칸이 가득 차 금화 20개를 받았습니다", 3000), 900); }
+      if (won && state.relics.length < state.maxRelics) { state.relics.push({ ...won }); discover(won.id); later(() => toast(`결투 승리: ${won.name}`, 3000), 900); }
+      else { state.coins += 20; later(() => toast("유물 칸이 가득 차 금화 20개를 받았습니다", 3000), 900); }
     }
     state.freeRerollUsed = false; state.rerollCount = 0; state.shopBought = []; state.shopHad = state.relics.map((r) => r.id); state.phase = "shop";
     SoundFX.roundClear();
@@ -2110,7 +2134,7 @@
   }
   function leave(nextRound, msg) {
     el.routeModal.classList.add("hidden"); state.round = nextRound; state.phase = "play"; dealRound();
-    if (msg) setTimeout(() => toast(msg, 3000), state.isBoss ? 1600 : 500);
+    if (msg) later(() => toast(msg, 3000), state.isBoss ? 1600 : 500);
   }
   function meet(ev, nextRound) {
     SoundFX.eventChime();
@@ -2140,13 +2164,15 @@
       }
     }
     if (w) for (let k = 0; k < 7; k++) { const d = state.tableau[k]; if (canStackTableau(w, d[d.length - 1])) return show(node(w), el.tableau.children[k], `뽑은 카드를 ${k + 1}번째 줄에 놓으세요`); }
+    const ub = !getReachableWasteCards().some((c) => c && (canStackFoundation(c, c.suit) || state.tableau.some((d) => canStackTableau(c, d[d.length - 1])))) && findUnbank();
+    if (ub) return show(node(ub.card), el.tableau.children[ub.col], `문양 칸의 카드를 ${ub.col + 1}번째 줄로 끌어 내려 보세요`);
     if (state.stock.length || (state.waste.length && (state.bossGimmick?.id !== "stock_limit" || state.refillsLeft > 0))) return show(el.stockSlot, null, "덱에서 카드를 뽑으세요");
     SoundFX.error(); toast("물약이나 필살기를 써 보세요");
   }
 
   // ==================== 저장 · 첫 화면 · 원정 ====================
   const RUN_KEY = "melis_scard_run_v2";
-  const RUN_FIELDS = ["phase", "seed", "daily", "dailyRanked", "diff", "heroId", "ultCharge", "maxRelics", "blessingBonus", "vanguardPact", "omniMoveReady", "endlessMode", "round", "isBoss", "bossGimmick", "refillsLeft", "drawMode", "nextDrawMode", "seedBonus", "rerollCount", "freeRerollUsed", "shuffleCount", "score", "targetScore", "coins", "masterDeck", "stock", "waste", "foundations", "tableau", "relics", "potions", "totalScore", "shopBought", "shopHad", "lastBonus", "beacon", "duel", "openCombo", "log", "hit"];
+  const RUN_FIELDS = ["phase", "seed", "daily", "dailyRanked", "diff", "heroId", "ultCharge", "maxRelics", "blessingBonus", "vanguardPact", "omniMoveReady", "endlessMode", "round", "isBoss", "bossGimmick", "refillsLeft", "drawMode", "nextDrawMode", "seedBonus", "rerollCount", "freeRerollUsed", "shuffleCount", "score", "targetScore", "coins", "masterDeck", "stock", "waste", "foundations", "tableau", "relics", "potions", "totalScore", "shopBought", "shopHad", "lastBonus", "beacon", "duel", "openCombo", "comboHold", "log", "hit"];
   function saveRun() {
     if (state.tutorial || !["play", "shop", "route", "victory"].includes(state.phase)) return;
     try { localStorage.setItem(RUN_KEY, JSON.stringify(Object.fromEntries(RUN_FIELDS.map((k) => [k, state[k]])))); } catch (_) {}
@@ -2157,7 +2183,7 @@
     const cards = (a) => { if (!Array.isArray(a) || a.length > 200) { bad = true; return []; } return a.map((c) => { if (!c || !SUITS.includes(c.suit) || !Number.isInteger(c.rank) || c.rank < 1 || c.rank > 13 || !/^[\w.:-]{1,300}$/.test(c.id)) { bad = true; return c; } return { id: c.id, suit: c.suit, rank: c.rank, faceUp: !!c.faceUp, chained: !!c.chained, ts: !!c.ts, fs: !!c.fs, enchant: ["foil", "gold", "chain"].includes(c.enchant) ? c.enchant : null }; }); };
     const from = (pool, a, max) => (Array.isArray(a) ? a : []).map((x) => pool.find((q) => q.id === x?.id)).filter(Boolean).slice(0, max).map((q) => ({ ...q }));
     const o = { phase: r.phase, seed: String(r.seed || "").slice(0, 40), heroId: HERO_IDS.includes(r.heroId) ? r.heroId : "pinkle", diff: diffOf(r.diff), drawMode: r.drawMode === 3 ? 3 : 1, nextDrawMode: r.nextDrawMode === 3 ? 3 : 1, round: Math.max(1, Math.round(num(r.round, 999, 1))), maxRelics: Math.round(num(r.maxRelics, 12, 5)), refillsLeft: Math.round(num(r.refillsLeft, 99, 99)) };
-    ["daily", "dailyRanked", "beacon", "duel", "openCombo", "vanguardPact", "omniMoveReady", "endlessMode", "isBoss", "freeRerollUsed"].forEach((k) => { o[k] = !!r[k]; });
+    ["daily", "dailyRanked", "beacon", "duel", "openCombo", "comboHold", "vanguardPact", "omniMoveReady", "endlessMode", "isBoss", "freeRerollUsed"].forEach((k) => { o[k] = !!r[k]; });
     ["ultCharge", "blessingBonus", "seedBonus", "rerollCount", "shuffleCount", "score", "targetScore", "coins", "totalScore", "lastBonus"].forEach((k) => { o[k] = num(r[k]); });
     o.bossGimmick = r.bossGimmick ? BOSS_GIMMICKS.find((b) => b.id === r.bossGimmick.id) || null : null;
     o.relics = from(RELIC_POOL, r.relics, 12); o.potions = from(POTION_POOL, r.potions, 60);
@@ -2194,7 +2220,7 @@
   function leaveTitle() { app.classList.remove("on-title"); el.titleScreen.classList.add("hidden"); layout(); }
   function continueRun() {
     const run = loadRun(); if (!run) return showTitle();
-    Object.assign(state, run, { history: [], combo: 1, roundCleared: run.phase !== "play", activePotionIndex: -1 });
+    Object.assign(state, run, { history: [], combo: run.comboHold ? 3 : 1, roundCleared: run.phase !== "play", activePotionIndex: -1 });
     leaveTitle(); render({ still: true });
     SoundFX.setBGMMode(state.isBoss ? "boss" : Scene.region(state.round).bgm);
     if (run.phase === "shop") showShop(); else if (run.phase === "route") openRoute(state.round + 1); else if (run.phase === "victory") showVictory(); else { SoundFX.shuffle(); scheduleShopIfCleared(); }
@@ -2256,6 +2282,7 @@
     el.endTitle.textContent = won ? "멜리스의 구원자" : record ? "새 최고 기록" : "원정을 마쳤습니다";
     el.endDesc.textContent = reason;
     el.endStats.innerHTML = statHtml([["총점", state.totalScore.toLocaleString()], ["도달", `${state.round}라운드`], ["내 최고", saveData.bestScore.toLocaleString()]]);
+    state.log = [...state.log]; // 이 원정의 표시
     el.endRecord.innerHTML = recordHtml(state);
     el.nickInput.value = saveData.nick || "";
     const can = state.totalScore > 0; el.postRow.classList.toggle("hidden", !can);
@@ -2283,18 +2310,21 @@
     if (n && SCARD_RANK.badName(n)) { el.postNote.textContent = "순위에 쓸 수 없는 닉네임입니다. 다른 이름을 적어 주세요."; el.nickInput.focus(); return SoundFX.error(); }
     if (!n) { el.nickInput.focus(); return SoundFX.error(); }
     saveData.nick = n; persistSave();
-    const rec = { n, s: Math.min(99999999, state.totalScore), r: Math.min(99, state.round), h: state.heroId };
+    const rec = { n, s: Math.min(99999999, state.totalScore), r: Math.min(99, state.round), h: state.heroId, board: DIFFS[state.diff].board };
     el.postBtn.disabled = true; el.postNote.textContent = "올리는 중입니다.";
+    const run = state.log, here = () => state.log === run; // 올리는 사이 새 원정을 시작했는지
     try {
       let late = false;
       if (state.dailyRanked && !state.dayPosted) {
         try { await SCARD_RANK.post(SCARD_RANK.dayBoard(state.seed.slice(6)), rec); }
         catch (e) { if (e.status !== 403 || state.seed.slice(6) === today()) throw e; late = true; } // 지난 날짜의 순위는 닫혀 있음
-        state.dayPosted = true;
+        if (here()) state.dayPosted = true;
       }
+      if (!here()) { await SCARD_RANK.post(rec.board, rec); return; }
       const done = await SCARD_RANK.post(DIFFS[state.diff].board, rec);
+      if (!here()) return;
       el.postNote.textContent = late ? "날짜가 지나 오늘의 원정 순위에는 못 올리고, 보통 순위에만 올렸습니다." : done === "kept" ? "순위에 더 높은 내 기록이 있어 그대로 두었습니다." : "순위에 올렸습니다."; el.postRow.classList.add("hidden"); SoundFX.award();
-    } catch (e) { el.postBtn.disabled = false; el.postNote.textContent = `${e.status === 403 ? "순위 서버가 기록을 받지 않았습니다. 30초 뒤에 다시 눌러 보세요." : "순위 서버에 연결하지 못했습니다."} 기록은 이 기기에 남아 있습니다.`; SoundFX.error(); }
+    } catch (e) { if (!here()) return; el.postBtn.disabled = false; el.postNote.textContent = `${e.status === 403 ? "순위 서버가 기록을 받지 않았습니다. 30초 뒤에 다시 눌러 보세요." : "순위 서버에 연결하지 못했습니다."} 기록은 이 기기에 남아 있습니다.`; SoundFX.error(); }
   };
   async function showRank(tab) {
     [...el.rankSeg.children].forEach((b) => b.classList.toggle("on", b.dataset.v === tab));
