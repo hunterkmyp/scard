@@ -64,9 +64,9 @@
     { id: "rank_up", name: "성장 엘릭서", icon: "⚗️", cost: 9, instant: false, desc: "고른 카드의 수를 1 올림 (K는 A로)", type: "물약" },
     { id: "deck_shuffle", name: "바람의 주문서", icon: "📜", cost: 6, instant: true, desc: "남은 덱을 다시 섞음. 심연석 수호자 앞에서는 다시 뽑기 1번 추가", type: "주문" },
     { id: "gold_transmute", name: "연금 금화병", icon: "🏺", cost: 6, instant: true, desc: "바로 금화 12개를 얻음", type: "물약" },
-    { id: "enchant_foil", name: "별빛 인챈트", icon: "🌟", cost: 11, instant: false, desc: "고른 카드의 점수가 원정 내내 ×2", type: "강화" },
+    { id: "enchant_foil", name: "별빛 인챈트", icon: "🌟", cost: 11, instant: false, desc: "고른 카드의 기본 점수가 원정 내내 ×2. 유물 점수는 따로 더함", type: "강화" },
     { id: "enchant_gold", name: "황금 인장서", icon: "💰", cost: 10, instant: false, desc: "고른 카드가 점수를 낼 때마다 금화 2개", type: "강화" },
-    { id: "enchant_chain", name: "연쇄의 룬석", icon: "🔥", cost: 11, instant: false, desc: "고른 카드의 점수 ×1.6, 점수를 낼 때 게이지 20% 더", type: "강화" },
+    { id: "enchant_chain", name: "연쇄의 룬석", icon: "🔥", cost: 11, instant: false, desc: "고른 카드의 기본 점수 ×1.6, 점수를 낼 때 게이지 20% 더", type: "강화" },
     { id: "omni_wing", name: "천공의 날개", icon: "🪽", cost: 8, instant: true, desc: "다음 한 번은 아무 줄에나 놓을 수 있음", type: "주문" }
   ];
 
@@ -121,7 +121,7 @@
       choices: [
         {
           title: "⚒️ 별빛 단조 (금화 8)",
-          desc: "덱에서 무작위 2장의 점수가 원정 내내 ×2가 됩니다.",
+          desc: "덱에서 무작위 2장의 기본 점수가 원정 내내 ×2가 됩니다.",
           canPick: (s) => s.coins >= 8,
           apply: (s, rng) => {
             s.coins -= 8;
@@ -286,7 +286,7 @@
       id: "zula_rite", name: "대주술사 줄라의 위무제", portrait: "zula.webp",
       story: "타르쿠스의 모닥불 곁에서 대주술사 줄라가 지팡이를 두드립니다. \"성난 정령을 달래는 밤이다. 너의 카드도 불에 비춰 보겠느냐?\"",
       choices: [
-        { title: "🔥 불에 비추기 (금화 7)", desc: "덱에서 무작위 3장에 연쇄(점수 ×1.6)를 새깁니다.", canPick: (s) => s.coins >= 7, apply: (s, rng) => { s.coins -= 7; const pool = s.masterDeck.filter((c) => !c.enchant); shuffleWithRng(pool.length ? pool : [...s.masterDeck], rng).slice(0, 3).forEach((c) => { c.enchant = "chain"; }); return "카드 세 장에 연쇄를 새겼습니다"; } },
+        { title: "🔥 불에 비추기 (금화 7)", desc: "덱에서 무작위 3장에 연쇄(기본 점수 ×1.6)를 새깁니다.", canPick: (s) => s.coins >= 7, apply: (s, rng) => { s.coins -= 7; const pool = s.masterDeck.filter((c) => !c.enchant); shuffleWithRng(pool.length ? pool : [...s.masterDeck], rng).slice(0, 3).forEach((c) => { c.enchant = "chain"; }); return "카드 세 장에 연쇄를 새겼습니다"; } },
         { title: "🥁 북소리 듣기", desc: "원정 내내 모든 카드 +4점, 필살기 게이지 50%.", canPick: () => true, apply: (s) => { s.blessingBonus += 4; s.ultCharge = Math.min(100, s.ultCharge + 50); return "원정 내내 모든 카드가 4점을 더 냅니다"; } }
       ]
     },
@@ -354,7 +354,7 @@
       id: "pinkle", name: "수석 발명가 핑클", portrait: "pinkle.webp",
       desc: "반전 비약, 연금 금화병, 금화 14개로 시작",
       ultName: "초특급 연금 대폭발",
-      ultDesc: "앞면 카드 세 장을 강화하고 금화 6개와 점수를 얻습니다",
+      ultDesc: "강화하지 않은 앞면 카드를 세 장까지 강화하고 금화 6개와 점수를 얻습니다",
       ultQuote: "잠깐! 그 빨간 버튼은— 펑!! 대성공이야!",
       coins: 14, drawMode: 1, relicIds: [], potionIds: ["color_flip", "gold_transmute"]
     },
@@ -1035,9 +1035,6 @@
 
   function addScore(base, x, y, card, toFoundation = false) {
     let pts = base + state.blessingBonus;
-    if (toFoundation && state.bossGimmick?.id === "royal_toll") {
-      pts = Math.round(pts * 0.5);
-    }
     const synergies = getActiveSynergies();
     const hasSyn = (id) => synergies.some((s) => s.id === id);
     const fourGods = synergies.find((s) => s.id === "four_gods");
@@ -1065,9 +1062,6 @@
       if (card.rank % 2 === 1 && hasRelic("sol_medal")) { pts += 13; pulseRelic("sol_medal", triggerIdx++ * 100); }
       if (card.rank >= 11 && hasRelic("royal_seal")) { pts += 28; pulseRelic("royal_seal", triggerIdx++ * 100); }
       if (hasRelic("amber_dice")) { pts += 10; pulseRelic("amber_dice", triggerIdx++ * 100); }
-      if (state.bossGimmick?.id === "red_tax" && SUIT_COLOR[card.suit] === "red") pts = Math.round(pts * 0.5);
-      if (state.bossGimmick?.id === "low_tax" && card.rank <= 7) pts = Math.round(pts * 0.5);
-      if (state.bossGimmick?.id === "black_tax" && SUIT_COLOR[card.suit] === "black") pts = Math.round(pts * 0.5);
     }
 
     // Apply Relic Synergies
@@ -1087,6 +1081,8 @@
     if (toFoundation && hasRelic("star_compass")) { pts = Math.round(pts * 1.5); pulseRelic("star_compass", triggerIdx++ * 100); }
     if (hasRelic("echo_mirror")) { pts *= 2; pulseRelic("echo_mirror", triggerIdx++ * 100); }
     if (state.drawMode === 3) pts = Math.round(pts * 1.3);
+    const boss = state.bossGimmick?.id; // 보스의 반감은 유물 · 공명까지 더한 점수에
+    if (boss === "royal_toll" ? toFoundation : card && (boss === "red_tax" ? SUIT_COLOR[card.suit] === "red" : boss === "black_tax" ? SUIT_COLOR[card.suit] === "black" : boss === "low_tax" && card.rank <= 7)) pts = Math.round(pts * 0.5);
 
     const gain = Math.max(1, Math.round(pts * state.combo));
     if (gain > state.hit.p) state.hit = { p: gain, r: state.round, t: card ? rankStr(card.rank) + SUIT_SYMBOL[card.suit] : "필살기" };
@@ -1356,6 +1352,12 @@
     }
     return null;
   }
+  // 필살기 · 물약 · 날개로 차례가 어긋난 줄: 위를 치우면 아래 카드에 놓을 것이 있는지
+  function opensParent(c, i) {
+    const pile = state.tableau[c], under = pile[i - 1];
+    if (!under?.faceUp || fitsTableau(pile[i], under)) return false;
+    return getReachableWasteCards().some((w) => w && fitsTableau(w, under)) || state.tableau.some((t, k) => k !== c && t.some((q, j) => q.faceUp && !t.slice(j).some((z) => z.chained) && (j === 0 || !t[j - 1].faceUp) && fitsTableau(q, under)));
+  }
   function hasProductiveMove() {
     const canPlaySingle = (card) => {
       if (canStackFoundation(card, card.suit)) return true;
@@ -1387,7 +1389,7 @@
           if (destCol === c) continue;
           const dest = state.tableau[destCol];
           if (!canStackTableau(lead, dest[dest.length - 1])) continue;
-          if (revealsFaceDown || freesParentForFoundation) return true;
+          if (revealsFaceDown || freesParentForFoundation || opensParent(c, i)) return true;
           if (emptiesColumn && dest.length > 0) return true;
         }
       }
@@ -1459,6 +1461,8 @@
   function executeInstantPotion(idx) {
     const p = state.potions[idx];
     if (!p) return;
+    if (p.id === "omni_wing" && state.omniMoveReady) { SoundFX.error(); return toast("천공의 날개를 이미 펼쳤습니다"); }
+    if (p.id === "deck_shuffle" && state.stock.length < 2 && state.bossGimmick?.id !== "stock_limit") { SoundFX.error(); return toast("섞을 덱이 없습니다. 덱을 다시 채운 뒤 쓰세요"); }
     saveHistory();
     if (p.id === "deck_shuffle") {
       state.shuffleCount += 1;
@@ -1550,7 +1554,7 @@
       if (state.waste.length) candidates.push({ card: state.waste[state.waste.length - 1], cIdx: -1 });
       const rng = makeRng(`${state.seed}:ult:${state.round}:${state.score}`);
       shuffleWithRng(candidates, rng);
-      const picked = candidates.sort((a, b) => (a.card.enchant ? 1 : 0) - (b.card.enchant ? 1 : 0)).slice(0, 3);
+      const picked = candidates.filter((q) => !q.card.enchant).slice(0, 3); // 이미 강화한 카드는 그대로
       picked.forEach((item, i) => {
         item.card.enchant = i % 2 === 0 ? "foil" : "gold";
         syncCardToMaster(item.card);
@@ -2159,7 +2163,7 @@
       for (let i = 0; i < pile.length; i++) {
         if (!pile[i].faceUp || pile.slice(i).some((q) => q.chained)) continue;
         const under = pile[i - 1];
-        if (!(i === 0 || !under.faceUp || canStackFoundation(under, under.suit))) continue;
+        if (!(i === 0 || !under.faceUp || canStackFoundation(under, under.suit) || opensParent(c, i))) continue;
         for (let k = 0; k < 7; k++) { const d = state.tableau[k]; if (k === c || (i === 0 && !d.length)) continue; if (canStackTableau(pile[i], d[d.length - 1])) return show(node(pile[i]), el.tableau.children[k], `${k + 1}번째 줄로 옮겨 보세요`); }
       }
     }
@@ -2180,7 +2184,7 @@
   function cleanRun(r) {
     if (!r || typeof r !== "object" || !["play", "shop", "route", "victory"].includes(r.phase)) return null;
     let bad = false;
-    const cards = (a) => { if (!Array.isArray(a) || a.length > 200) { bad = true; return []; } return a.map((c) => { if (!c || !SUITS.includes(c.suit) || !Number.isInteger(c.rank) || c.rank < 1 || c.rank > 13 || !/^[\w.:-]{1,300}$/.test(c.id)) { bad = true; return c; } return { id: c.id, suit: c.suit, rank: c.rank, faceUp: !!c.faceUp, chained: !!c.chained, ts: !!c.ts, fs: !!c.fs, enchant: ["foil", "gold", "chain"].includes(c.enchant) ? c.enchant : null }; }); };
+    const cards = (a) => { if (!Array.isArray(a) || a.length > 999) { bad = true; return []; } return a.map((c) => { if (!c || !SUITS.includes(c.suit) || !Number.isInteger(c.rank) || c.rank < 1 || c.rank > 13 || !/^[\w.:-]{1,300}$/.test(c.id)) { bad = true; return c; } return { id: c.id, suit: c.suit, rank: c.rank, faceUp: !!c.faceUp, chained: !!c.chained, ts: !!c.ts, fs: !!c.fs, enchant: ["foil", "gold", "chain"].includes(c.enchant) ? c.enchant : null }; }); };
     const from = (pool, a, max) => (Array.isArray(a) ? a : []).map((x) => pool.find((q) => q.id === x?.id)).filter(Boolean).slice(0, max).map((q) => ({ ...q }));
     const o = { phase: r.phase, seed: String(r.seed || "").slice(0, 40), heroId: HERO_IDS.includes(r.heroId) ? r.heroId : "pinkle", diff: diffOf(r.diff), drawMode: r.drawMode === 3 ? 3 : 1, nextDrawMode: r.nextDrawMode === 3 ? 3 : 1, round: Math.max(1, Math.round(num(r.round, 999, 1))), maxRelics: Math.round(num(r.maxRelics, 12, 5)), refillsLeft: Math.round(num(r.refillsLeft, 99, 99)) };
     ["daily", "dailyRanked", "beacon", "duel", "openCombo", "comboHold", "vanguardPact", "omniMoveReady", "endlessMode", "isBoss", "freeRerollUsed"].forEach((k) => { o[k] = !!r[k]; });
