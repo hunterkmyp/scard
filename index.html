@@ -126,6 +126,7 @@
       <div class="set-row">움직임 속도<div class="seg" id="speedSeg"><button data-v="1">보통</button><button data-v="2">빠르게</button></div></div>
       <div class="set-row" id="fullRow">화면<button class="btn" id="fullBtn">전체화면</button></div>
       <div class="set-row">문양 색<div class="seg" id="suitSeg"><button data-v="2">2색</button><button data-v="4">4색</button></div></div>
+      <div class="set-row">카드 뒷면<div class="back-row" id="backRow"></div></div>
       <div class="set-row" id="vibRow">진동<div class="seg" id="vibSeg"><button data-v="1">켜기</button><button data-v="0">끄기</button></div></div>
       <div class="set-row">기록 파일<div class="pair"><button class="btn" id="exportBtn">내보내기</button><button class="btn" id="importBtn">가져오기</button></div></div>
       <input type="file" id="importFile" class="hidden" accept=".json,application/json">
@@ -146,6 +147,8 @@
       <p>유물은 가지고만 있어도 효과가 나고, 짝이 맞으면 공명 효과가 더해집니다. 물약은 한 번 쓰면 사라지지만 카드에 새긴 강화는 원정 내내 남습니다. 점수를 내면 영웅 게이지가 차고, 가득 차면 필살기를 쓸 수 있습니다.</p>
       <h3>보스</h3>
       <p>3라운드마다 보스가 특별 규칙을 겁니다. 사슬에 묶인 카드는 그 위에 다른 카드를 놓거나 필살기, 물약, 금화 3개로 풀 수 있습니다.</p>
+      <h3>영웅 키우기</h3>
+      <p>영웅으로 6라운드를 통과하면 새 시작 짐이, 처음 승리하면 카드 뒷면이, 세 번 승리하면 시작 짐이 하나 더 열립니다. 오늘의 원정은 모두 기본 짐으로 시작합니다.</p>
       <p class="keys"><kbd>Space</kbd> 뽑기 <kbd>Z</kbd> 되돌리기 <kbd>F</kbd> 힌트 <kbd>A</kbd> 자동 정리 <kbd>Q</kbd> 필살기 <kbd>M</kbd> 소리 <kbd>Esc</kbd> 메뉴</p>
     </div></div></div>
 
@@ -191,11 +194,17 @@
     <footer><button class="btn" id="victorySettleBtn">점수 남기고 귀환</button><button class="btn main" id="victoryEndlessBtn">무한의 지맥으로</button></footer>
   </div></div>
 
+  <div class="modal hidden" id="recordModal"><div class="card-box small">
+    <header><div><h2 id="recordTitle"></h2><p class="sub" id="recordSub"></p></div><button class="icon-btn" data-close aria-label="닫기"><svg><use href="#i-close"/></svg></button></header>
+    <div id="recordBody"></div>
+  </div></div>
+
   <div class="modal hidden" id="endModal"><div class="card-box small center">
     <h2 id="endTitle">원정을 마쳤습니다</h2><p class="sub" id="endDesc"></p><div class="end-stats" id="endStats"></div>
     <div class="post" id="postRow"><input id="nickInput" maxlength="12" placeholder="닉네임 (12자까지)"><button class="btn main" id="postBtn">순위에 올리기</button></div>
     <p class="note" id="postNote"></p>
-    <footer><button class="btn" id="endTitleBtn">첫 화면으로</button><button class="btn main" id="endRestartBtn">새 원정</button></footer>
+    <div id="endRecord" class="end-record"></div>
+    <footer><button class="btn" id="shareBtn">결과 공유</button><button class="btn" id="endTitleBtn">첫 화면으로</button><button class="btn main" id="endRestartBtn">새 원정</button></footer>
   </div></div>
 </div>
 <script src="sfx-data.js"></script>

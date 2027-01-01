@@ -35,12 +35,18 @@ window.SCARD_RANK = (() => {
     return keep(j.localId, j.idToken, j.refreshToken, +j.expiresIn);
   }
 
+  // ---- 닉네임: 보이지 않는 글자를 지우고, 띄어쓰기 · 기호를 끼워 넣은 욕설 · 사칭도 거름 ----
+  const cleanName = (v) => String(v).normalize("NFC").replace(/[\p{C}\p{Zl}\p{Zp}\u115f\u1160\u3164]/gu, "").replace(/\s+/g, " ").trim().slice(0, 12).trim();
+  const BAD = /씨발|시발(?!점)|씨빨|시빨|쉬발|씨팔|시팔|슈발|ㅅㅂ|ㅆㅂ|병신|븅신|빙신|ㅂㅅ|좆|좃|존나|졸라|개새|개색|새끼|쌔끼|색히|지랄|ㅈㄹ|니미|느금|니애미|니엄마|애미|애비|창녀|창년|걸레년|썅|쌍년|쌍놈|미친년|미친놈|개년|보지|자지|섹스|야동|강간|한남충|한녀충|김치녀|된장녀|틀딱|짱깨|쪽발|깜둥이|장애인새|운영자|관리자|개발자|fuck|fuk|shit|bitch|cunt|dick(?!e|i)|pussy|asshole|nigg|faggot|porn|hitler|nazi|admin|moderator|hunterkmyp/;
+  const badName = (v) => { const t0 = cleanName(v).toLowerCase(), t = t0.replace(/[\uff01-\uff5e]/g, (x) => x.normalize("NFKC")), a = t.replace(/[^\p{L}\p{N}]/gu, ""), b = a.replace(/\d/g, ""), c = a.replace(/[013457@$]/g, (x) => ({ 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t" })[x]); return !a || [a, b, c].some((x) => BAD.test(x)); };
+
   return {
+    cleanName, badName,
     secure: !!KEY,
     dayBoard: (ymd) => "day" + ymd.slice(2).replace(/-/g, ""), // 2027-01-01 → day270101
     async top(board, n = 20) {
       const j = await call(`${DB}/rk/${board}:runQuery`, json({ structuredQuery: { from: [{ collectionId: "s" }], orderBy: [{ field: { fieldPath: "s" }, direction: "DESCENDING" }], limit: n } }));
-      return j.filter((x) => x.document).map(({ document: { fields: f } }) => ({ n: f.n.stringValue, s: +f.s.integerValue, r: +f.r.integerValue, h: f.h.stringValue }));
+      return j.filter((x) => x.document).map(({ document: { fields: f } }) => ({ n: badName(f.n.stringValue) ? "이름 가림" : cleanName(f.n.stringValue), s: +f.s.integerValue, r: +f.r.integerValue, h: f.h.stringValue }));
     },
     // "ok" = 올림, "kept" = 이미 더 높은(또는 오늘 첫 판) 기록이 있어 그대로 둠
     async post(board, { n, s, r, h }) {

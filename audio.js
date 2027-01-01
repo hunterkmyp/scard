@@ -9,7 +9,8 @@ const SoundFX = (() => {
   const bgm = new Audio();
   bgm.preload = "auto";
   let want = "title", playing = "", unlocked = false, fadeId = 0, gapId = 0;
-  const vol = () => (cfg.muted ? 0 : cfg.music);
+  let host = false; // 본 프로그램(Total Local Tool)의 소리 끄기
+  const vol = () => (cfg.muted || host ? 0 : cfg.music);
   function fade(to, ms, done) {
     clearInterval(fadeId);
     const from = bgm.volume, t0 = performance.now();
@@ -59,7 +60,7 @@ const SoundFX = (() => {
     return ctx;
   }
   function play(name, { v = 1, rate = 1, pan = 0, delay = 0, gap = 0.03 } = {}) {
-    if (cfg.muted || !cfg.sfx || !unlocked) return;
+    if (cfg.muted || host || !cfg.sfx || !unlocked) return;
     const c = ensure(), b = buf[name];
     if (!c || !b) return;
     const t = c.currentTime + delay;
@@ -84,6 +85,8 @@ const SoundFX = (() => {
     if (document.hidden) { clearInterval(fadeId); clearTimeout(gapId); bgm.pause(); ctx?.suspend(); }
     else if (unlocked) { ctx?.resume(); begin(); }
   });
+
+  window.SCARD_HOST_MUTE = (on) => { if (host === !!on) return; host = !!on; clearInterval(fadeId); clearTimeout(gapId); if (host) bgm.pause(); else begin(); };
 
   return {
     cardFlip: () => play(any("flip", 4), { v: 0.75, rate: wob() }),

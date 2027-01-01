@@ -273,6 +273,38 @@
           }
         }
       ]
+    },
+    {
+      id: "marco_light", name: "등대지기 마르코의 등불", portrait: "marco.webp",
+      story: "등대섬의 늙은 등대지기 마르코가 낡은 등불을 들어 올립니다. \"안개가 짙은 밤일세. 길을 비춰 줄까, 짐을 나눠 줄까?\"",
+      choices: [
+        { title: "🕯️ 등대 불빛 (금화 6)", desc: "다음 라운드 목표가 12% 낮아집니다.", canPick: (s) => s.coins >= 6, apply: (s) => { s.coins -= 6; s.beacon = true; return "등대 불빛이 길을 비춥니다. 목표가 낮아졌습니다"; } },
+        { title: "🎒 뱃사람의 짐", desc: "무작위 물약 하나와 금화 4개를 얻습니다.", canPick: () => true, apply: (s, rng) => { const p = { ...POTION_POOL[Math.floor(rng() * POTION_POOL.length)] }; discover(p.id); s.potions.push(p); s.coins += 4; return `${p.name} 하나와 금화 4개를 얻었습니다`; } }
+      ]
+    },
+    {
+      id: "zula_rite", name: "대주술사 줄라의 위무제", portrait: "zula.webp",
+      story: "타르쿠스의 모닥불 곁에서 대주술사 줄라가 지팡이를 두드립니다. \"성난 정령을 달래는 밤이다. 너의 카드도 불에 비춰 보겠느냐?\"",
+      choices: [
+        { title: "🔥 불에 비추기 (금화 7)", desc: "덱에서 무작위 3장에 연쇄(점수 ×1.6)를 새깁니다.", canPick: (s) => s.coins >= 7, apply: (s, rng) => { s.coins -= 7; const pool = s.masterDeck.filter((c) => !c.enchant); shuffleWithRng(pool.length ? pool : [...s.masterDeck], rng).slice(0, 3).forEach((c) => { c.enchant = "chain"; }); return "카드 세 장에 연쇄를 새겼습니다"; } },
+        { title: "🥁 북소리 듣기", desc: "원정 내내 모든 카드 +4점, 필살기 게이지 50%.", canPick: () => true, apply: (s) => { s.blessingBonus += 4; s.ultCharge = Math.min(100, s.ultCharge + 50); return "원정 내내 모든 카드가 4점을 더 냅니다"; } }
+      ]
+    },
+    {
+      id: "leonis_hunt", name: "갈기 군주 레오니스의 초원", portrait: "leonis.webp",
+      story: "바람 초원 성채의 군주 레오니스가 호탕하게 웃습니다. \"빈손으로 달리는 자가 가장 빠르지! 짐을 덜겠나, 나와 함께 달리겠나?\"",
+      choices: [
+        { title: "💰 짐 덜기", desc: "가진 물약을 모두 넘기고 하나에 금화 7개씩 받습니다.", canPick: (s) => s.potions.length > 0, apply: (s) => { const n = s.potions.length; s.potions = []; s.coins += n * 7; return `물약 ${n}개를 금화 ${n * 7}개로 바꿨습니다`; } },
+        { title: "🐾 함께 달리기", desc: "다음 라운드를 콤보 3배로 시작합니다.", canPick: () => true, apply: (s) => { s.openCombo = true; return "콤보 3배로 시작합니다. 첫 점수부터 6초를 셉니다"; } }
+      ]
+    },
+    {
+      id: "barkas_arena", name: "대족장 바르카스의 투기장", portrait: "barkas.webp",
+      story: "타르쿠스 투기장에서 대족장 바르카스가 주먹을 맞부딪칩니다. \"말은 필요 없다. 네 실력을 걸어라!\"",
+      choices: [
+        { title: "⚔️ 결투 받아들이기", desc: "다음 라운드 목표가 25% 높아지고, 통과하면 희귀 유물 하나를 얻습니다.", canPick: () => true, apply: (s) => { s.duel = true; return "결투가 시작됩니다. 통과하면 희귀 유물을 얻습니다"; } },
+        { title: "🛡️ 구경하고 가기", desc: "내기에서 딴 금화 9개를 받습니다.", canPick: () => true, apply: (s) => { s.coins += 9; return "금화 9개를 받았습니다"; } }
+      ]
     }
   ];
 
@@ -283,9 +315,18 @@
     { id: "reverse_stack", name: "총괄 조율사 말라카르", portrait: "villain_malakar.webp", desc: "줄을 거꾸로, 작은 수에서 큰 수로 쌓습니다. 빈 줄엔 A", quote: "모든 것을 처음으로 되돌리겠다." },
     { id: "stock_limit", name: "심연석 수호자", portrait: "boss_abyssguard.webp", desc: "덱을 두 번만 다시 뽑을 수 있습니다", quote: "심연석이 네 퇴로를 봉인한다." },
     { id: "red_tax", name: "심연의 점성술사", portrait: "boss_astrologer.webp", desc: "붉은 카드(♥♦) 점수가 절반입니다", quote: "붉은 별에 값을 치러라." },
-    { id: "royal_toll", name: "공허의 수호자 오메가", portrait: "villain_omega.webp", desc: "문양 칸 점수가 절반입니다", quote: "질서를 연산에서 제외한다." }
+    { id: "royal_toll", name: "공허의 수호자 오메가", portrait: "villain_omega.webp", desc: "문양 칸 점수가 절반입니다", quote: "질서를 연산에서 제외한다." },
+    { id: "low_tax", name: "화산룡 이그니스", portrait: "boss_ignis.webp", desc: "7 이하 카드 점수가 절반입니다", quote: "작은 불씨는 내 숨결에 꺼진다." },
+    { id: "slow_ult", name: "유령 제독 모르벨", portrait: "boss_morvel.webp", desc: "필살기 게이지가 절반만 찹니다", quote: "돛을 내려라. 여기서는 바람도 죽는다." },
+    { id: "chain_four", name: "독 히드라", portrait: "boss_hydra.webp", desc: "네 줄이 사슬에 묶여 시작합니다", quote: "…쉬이이익!" },
+    { id: "refill_toll", name: "광산 감독관 볼그", portrait: "boss_volg.webp", desc: "덱을 다시 뽑을 때마다 금화 3개를 잃습니다", quote: "파낸 만큼 내놓아라. 예외는 없다." }
   ];
-  const bossFor = (r) => BOSS_GIMMICKS[(r / 3 - 1) % BOSS_GIMMICKS.length];
+  // 9라운드까지는 정해진 셋, 그 뒤로는 나머지 일곱이 원정마다 다른 차례로(한 바퀴 안에서는 겹치지 않음)
+  const bossFor = (r, seed = state.seed) => {
+    const i = r / 3 - 1, pool = BOSS_GIMMICKS.slice(3); if (i < 3) return BOSS_GIMMICKS[i];
+    const turn = Math.floor((i - 3) / pool.length);
+    return shuffleWithRng(pool, makeRng(`${seed}:boss:${turn}`))[(i - 3) % pool.length];
+  };
 
   const MERCHANTS = [
     {
@@ -344,6 +385,16 @@
   ];
 
   // Deterministic Seeded PRNG (FNV-1a + Mulberry32)
+  // 영웅마다 더 여는 시작 짐: 6라운드 통과, 세 번 승리
+  const GEARS = {
+    pinkle: [{ name: "실험 가방", desc: "황금 인장서, 성장 엘릭서, 금화 9개", coins: 9, drawMode: 1, relicIds: [], potionIds: ["enchant_gold", "rank_up"] }, { name: "태엽 상자", desc: "시계 거인의 톱니, 금화 6개", coins: 6, drawMode: 1, relicIds: ["clockwork_gear"], potionIds: [] }],
+    sky: [{ name: "정찰 항로", desc: "벨벳 장갑, 천공의 날개, 금화 12개. 세 장씩 뽑고 점수 ×1.3", coins: 12, drawMode: 3, relicIds: ["velvet_glove"], potionIds: ["omni_wing"] }, { name: "화물 항로", desc: "호박색 주사위, 금화 16개. 한 장씩 뽑음", coins: 16, drawMode: 1, relicIds: ["amber_dice"], potionIds: [] }],
+    serafina: [{ name: "새벽 순례", desc: "별의 나침반, 금화 7개", coins: 7, drawMode: 1, relicIds: ["star_compass"], potionIds: [] }, { name: "성가대", desc: "황금 모래시계, 금화 6개", coins: 6, drawMode: 1, relicIds: ["combo_hourglass"], potionIds: [] }],
+    karon: [{ name: "묘지기의 삽", desc: "아케론의 송곳니, 바람의 주문서, 금화 8개", coins: 8, drawMode: 1, relicIds: ["acheron_fang"], potionIds: ["deck_shuffle"] }, { name: "은빛 씨앗", desc: "은빛 숲의 씨앗, 성장 엘릭서, 금화 7개", coins: 7, drawMode: 1, relicIds: ["growing_seed"], potionIds: ["rank_up"] }]
+  };
+  const gearOpen = (h, k) => k === 0 || (k === 1 ? saveData.heroBest[h] >= 6 : saveData.heroWins[h] >= 3);
+  const backOpen = (h) => !h || saveData.heroWins[h] >= 1;
+
   function hashSeed(str) {
     let h = 2166136261 >>> 0;
     const s = String(str);
@@ -380,14 +431,15 @@
   }
 
   // Local date key (YYYY-MM-DD in local timezone)
-  function getLocalTodayKey() {
-    const d = new Date();
+  function getLocalTodayKey(add = 0) {
+    const d = new Date(); d.setDate(d.getDate() + add);
     const y = d.getFullYear();
     const m = String(d.getMonth() + 1).padStart(2, "0");
     const day = String(d.getDate()).padStart(2, "0");
     return `${y}-${m}-${day}`;
   }
-  const today = getLocalTodayKey;
+  const today = () => getLocalTodayKey();
+  const dayBefore = () => getLocalTodayKey(-1);
 
   // 저장값 · 가져온 파일은 모두 여기서 검사(모르는 값은 버림)
   const num = (v, max = 1e12, d = 0) => (Number.isFinite(+v) && v !== null && v !== "" && +v >= 0 ? Math.min(max, +v) : d);
@@ -397,6 +449,12 @@
     hard: { name: "어려움", base: 320, grow: 1.52, board: "hard" }
   };
   const diffOf = (d) => (Object.hasOwn(DIFFS, d) ? d : "normal"), dateStr = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "");
+  // 원정 기록: log = [라운드, 점수, 목표], hit = 가장 큰 한 수
+  const cleanRecord = (r) => ({
+    log: (Array.isArray(r?.log) ? r.log : []).filter((x) => Array.isArray(x) && x.length === 3).slice(-60).map((x) => x.map((v) => Math.round(num(v)))),
+    hit: { p: Math.round(num(r?.hit?.p)), r: Math.round(num(r?.hit?.r, 999)), t: /^((10|[2-9AJQK])[♥♦♠♣]|필살기)$/.test(r?.hit?.t) ? r.hit.t : "" },
+    relics: (Array.isArray(r?.relics) ? r.relics : []).map((x) => (typeof x === "string" ? x : x?.id)).filter((x) => RELIC_POOL.some((q) => q.id === x)).slice(0, 12)
+  });
   function cleanSave(p) {
     p = p && typeof p === "object" ? p : {};
     const list = (v) => (Array.isArray(v) ? v : []), known = new Set([...RELIC_POOL, ...POTION_POOL].map((x) => x.id));
@@ -404,9 +462,12 @@
       bestRound: Math.max(1, Math.round(num(p.bestRound, 999, 1))), bestScore: Math.round(num(p.bestScore)),
       discovered: [...new Set(["color_flip", ...list(p.discovered).filter((x) => known.has(x))])],
       streak: Math.round(num(p.streak, 9999)), bestStreak: Math.round(num(p.bestStreak, 9999)), dailyDate: dateStr(p.dailyDate),
-      topRuns: list(p.topRuns).filter((r) => r && dateStr(r.date)).map((r) => ({ date: r.date, round: Math.round(num(r.round, 999, 1)), score: Math.round(num(r.score)), hero: HERO_IDS.includes(r.hero) ? r.hero : "pinkle", diff: diffOf(r.diff) })).slice(0, 10),
+      topRuns: list(p.topRuns).filter((r) => r && dateStr(r.date)).map((r) => ({ ...cleanRecord(r), date: r.date, round: Math.round(num(r.round, 999, 1)), score: Math.round(num(r.score)), hero: HERO_IDS.includes(r.hero) ? r.hero : "pinkle", diff: diffOf(r.diff) })).slice(0, 10),
       achievements: ACHIEVEMENTS.map((a) => a.id).filter((x) => list(p.achievements).includes(x)),
       heroWins: Object.fromEntries(HERO_IDS.map((h) => [h, Math.round(num(p.heroWins?.[h], 9999))])),
+      heroBest: Object.fromEntries(HERO_IDS.map((h) => [h, Math.max(Math.round(num(p.heroBest?.[h], 999)), num(p.heroWins?.[h], 9999) >= 1 ? 9 : 0, ...list(p.topRuns).filter((r) => r?.hero === h).map((r) => Math.round(num(r.round, 999, 1)) - 1))])),
+      gear: Object.fromEntries(HERO_IDS.map((h) => [h, [1, 2].includes(p.gear?.[h]) ? p.gear[h] : 0])), back: HERO_IDS.includes(p.back) ? p.back : "",
+      dayStreak: Math.round(num(p.dayStreak, 99999)), dayBest: Math.round(num(p.dayBest, 99999)),
       seenHelp: !!p.seenHelp, nick: typeof p.nick === "string" ? p.nick.slice(0, 12) : "", speed: p.speed === 2 ? 2 : 1,
       diff: diffOf(p.diff), suit4: !!p.suit4, vib: p.vib !== false
     };
@@ -438,6 +499,8 @@
     daily: false,
     dailyRanked: false, // 오늘의 원정 첫 판인지
     diff: "normal",
+    beacon: false, duel: false, openCombo: false, // 사건에서 받은 다음 라운드 효과
+    log: [], hit: { p: 0, r: 0, t: "" }, // 원정 기록
     tutorial: null, // 연습 판이면 지금 단계 번호
     shopBought: [],
     lastBonus: 0,
@@ -740,6 +803,7 @@
 
   function addUltCharge(amount) {
     if (state.ultCharge >= 100) return;
+    if (state.phase === "play" && state.bossGimmick?.id === "slow_ult") amount *= 0.5;
     const prev = state.ultCharge;
     state.ultCharge = Math.min(100, state.ultCharge + amount);
     if (prev < 100 && state.ultCharge >= 100) {
@@ -835,6 +899,7 @@
       tableau: state.tableau,
       score: state.score,
       totalScore: state.totalScore,
+      hit: state.hit,
       coins: state.coins,
       refillsLeft: state.refillsLeft,
       combo: state.combo,
@@ -873,7 +938,8 @@
     state.activePotionIndex = -1;
     state.history = [];
     state.score = 0;
-    state.combo = 1;
+    state.combo = state.openCombo ? 3 : 1;
+    state.openCombo = false;
     state.rerollCount = 0;
     state.freeRerollUsed = false;
     state.shuffleCount = 0;
@@ -897,7 +963,7 @@
       });
     }
     state.refillsLeft = state.bossGimmick?.id === "stock_limit" ? 2 : 99;
-    const pactMult = state.vanguardPact ? 1.18 : 1;
+    const pactMult = (state.vanguardPact ? 1.18 : 1) * (state.beacon ? 0.88 : 1) * (state.duel ? 1.25 : 1);
     state.targetScore = Math.round(DIFFS[state.diff].base * Math.pow(DIFFS[state.diff].grow, state.round - 1) * (state.isBoss ? 1.15 : 1) * pactMult);
     if (state.round > saveData.bestRound) {
       saveData.bestRound = state.round;
@@ -916,7 +982,7 @@
     }
     // Boss Hazard: wrap 2 tableau top cards in Abyssal Chains
     if (state.isBoss) {
-      [2, 5].forEach((colIdx) => {
+      (state.bossGimmick?.id === "chain_four" ? [1, 2, 4, 5] : [2, 5]).forEach((colIdx) => {
         const pile = state.tableau[colIdx];
         if (pile && pile.length) pile[pile.length - 1].chained = true;
       });
@@ -986,6 +1052,7 @@
       if (card.rank >= 11 && hasRelic("royal_seal")) { pts += 28; pulseRelic("royal_seal", triggerIdx++ * 100); }
       if (hasRelic("amber_dice")) { pts += 10; pulseRelic("amber_dice", triggerIdx++ * 100); }
       if (state.bossGimmick?.id === "red_tax" && SUIT_COLOR[card.suit] === "red") pts = Math.round(pts * 0.5);
+      if (state.bossGimmick?.id === "low_tax" && card.rank <= 7) pts = Math.round(pts * 0.5);
       if (state.bossGimmick?.id === "black_tax" && SUIT_COLOR[card.suit] === "black") pts = Math.round(pts * 0.5);
     }
 
@@ -1008,6 +1075,7 @@
     if (state.drawMode === 3) pts = Math.round(pts * 1.3);
 
     const gain = Math.max(1, Math.round(pts * state.combo));
+    if (gain > state.hit.p) state.hit = { p: gain, r: state.round, t: card ? rankStr(card.rank) + SUIT_SYMBOL[card.suit] : "필살기" };
     if (gain >= 250) unlockAchievement("big_hit");
     state.score += gain;
     state.totalScore += gain;
@@ -1591,7 +1659,7 @@
   }
 
   // ==================== 창 ====================
-  const MODALS = ["menuModal", "setModal", "helpModal", "deckModal", "codexModal", "rankModal", "starterModal", "shopModal", "routeModal", "victoryModal", "endModal"];
+  const MODALS = ["menuModal", "setModal", "helpModal", "deckModal", "codexModal", "rankModal", "starterModal", "shopModal", "routeModal", "victoryModal", "endModal", "recordModal"];
   const isOpen = (id) => !el[id].classList.contains("hidden");
   const anyOpen = () => MODALS.some(isOpen);
   function openM(id, quiet) {
@@ -1876,7 +1944,13 @@
   }
   function openShop() {
     if (state.phase !== "play") return;
-    closeInspector(); cancelPotion();
+    closeInspector(); cancelPotion(); logRound();
+    const h = state.heroId, was = [gearOpen(h, 1), backOpen(h), gearOpen(h, 2)];
+    saveData.heroBest[h] = Math.max(saveData.heroBest[h], state.round); persistSave();
+    setTimeout(() => {
+      const name = getCurrentHero().name.split(" ").pop(), news = [!was[0] && gearOpen(h, 1) && `${name}의 새 시작 짐 ${GEARS[h][0].name}`, !was[1] && backOpen(h) && `카드 뒷면 ${name}`, !was[2] && gearOpen(h, 2) && `${name}의 새 시작 짐 ${GEARS[h][1].name}`].filter(Boolean);
+      if (news.length) { SoundFX.award(); toast(`열림: ${news.join(", ")}`, 3600); }
+    }, 1500);
     if (state.isBoss) unlockAchievement("first_boss");
     if (state.round === 9 && !state.endlessMode) {
       unlockAchievement("campaign_win");
@@ -1886,6 +1960,7 @@
     }
     enterShop();
   }
+  function logRound() { if (state.log[state.log.length - 1]?.[0] !== state.round) state.log.push([state.round, state.score, state.targetScore]); }
   function showVictory() {
     SoundFX.setBGMMode("victory"); SoundFX.award();
     [0.25, 0.5, 0.75].forEach((x, i) => setTimeout(() => VFX.burst(innerWidth * x, innerHeight * 0.3, { count: 40, speed: 6.8, shape: "star", colors: ["#ffe066", "#8fd4ff", "#ff9d5c"] }), i * 160));
@@ -1897,7 +1972,13 @@
     if (hasRelic("growing_seed")) state.seedBonus += 5;
     saveData.streak += 1; saveData.bestStreak = Math.max(saveData.bestStreak, saveData.streak); persistSave();
     const bonus = 10 + (state.isBoss ? 10 : 0) + (hasRelic("merchant_ring") ? 8 : 0) + (state.vanguardPact ? 18 : 0);
-    state.vanguardPact = false; state.coins += bonus; state.lastBonus = bonus;
+    state.vanguardPact = state.beacon = false; state.coins += bonus; state.lastBonus = bonus;
+    if (state.duel) {
+      state.duel = false;
+      const pool = RELIC_POOL.filter((r) => r.rarity === "rare" && !hasRelic(r.id)), won = pool[Math.floor(makeRng(`${state.seed}:duel:${state.round}`)() * pool.length)];
+      if (won && state.relics.length < state.maxRelics) { state.relics.push({ ...won }); discover(won.id); setTimeout(() => toast(`결투 승리: ${won.name}`, 3000), 900); }
+      else { state.coins += 20; setTimeout(() => toast("유물 칸이 가득 차 금화 20개를 받았습니다", 3000), 900); }
+    }
     state.freeRerollUsed = false; state.rerollCount = 0; state.shopBought = []; state.phase = "shop";
     SoundFX.roundClear();
     VFX.burst(innerWidth / 2, innerHeight * 0.3, { count: 36, speed: 6, shape: "star", colors: ["#ffd866", "#ffb45e", "#8fd4ff"] });
@@ -1962,6 +2043,7 @@
       if (state.bossGimmick?.id === "stock_limit" && state.refillsLeft <= 0) { SoundFX.error(); return toast("덱이 봉인되어 다시 뽑을 수 없습니다"); }
       saveHistory();
       if (state.bossGimmick?.id === "stock_limit") state.refillsLeft -= 1;
+      if (state.bossGimmick?.id === "refill_toll" && state.coins) { toast(`금화 ${Math.min(3, state.coins)}개를 냈습니다`); state.coins = Math.max(0, state.coins - 3); }
       state.stock = [...state.waste].reverse().map((c) => ({ ...c, faceUp: false })); state.waste = [];
       SoundFX.refill(); render({ still: true });
     } else SoundFX.error();
@@ -2053,7 +2135,7 @@
 
   // ==================== 저장 · 첫 화면 · 원정 ====================
   const RUN_KEY = "melis_scard_run_v2";
-  const RUN_FIELDS = ["phase", "seed", "daily", "dailyRanked", "diff", "heroId", "ultCharge", "maxRelics", "blessingBonus", "vanguardPact", "omniMoveReady", "endlessMode", "round", "isBoss", "bossGimmick", "refillsLeft", "drawMode", "nextDrawMode", "seedBonus", "rerollCount", "freeRerollUsed", "shuffleCount", "score", "targetScore", "coins", "masterDeck", "stock", "waste", "foundations", "tableau", "relics", "potions", "totalScore", "shopBought", "lastBonus"];
+  const RUN_FIELDS = ["phase", "seed", "daily", "dailyRanked", "diff", "heroId", "ultCharge", "maxRelics", "blessingBonus", "vanguardPact", "omniMoveReady", "endlessMode", "round", "isBoss", "bossGimmick", "refillsLeft", "drawMode", "nextDrawMode", "seedBonus", "rerollCount", "freeRerollUsed", "shuffleCount", "score", "targetScore", "coins", "masterDeck", "stock", "waste", "foundations", "tableau", "relics", "potions", "totalScore", "shopBought", "lastBonus", "beacon", "duel", "openCombo", "log", "hit"];
   function saveRun() {
     if (state.tutorial || !["play", "shop", "route", "victory"].includes(state.phase)) return;
     try { localStorage.setItem(RUN_KEY, JSON.stringify(Object.fromEntries(RUN_FIELDS.map((k) => [k, state[k]])))); } catch (_) {}
@@ -2064,10 +2146,11 @@
     const cards = (a) => { if (!Array.isArray(a) || a.length > 200) { bad = true; return []; } return a.map((c) => { if (!c || !SUITS.includes(c.suit) || !Number.isInteger(c.rank) || c.rank < 1 || c.rank > 13 || !/^[\w.:-]{1,40}$/.test(c.id)) { bad = true; return c; } return { id: c.id, suit: c.suit, rank: c.rank, faceUp: !!c.faceUp, chained: !!c.chained, ts: !!c.ts, fs: !!c.fs, enchant: ["foil", "gold", "chain"].includes(c.enchant) ? c.enchant : null }; }); };
     const from = (pool, a, max) => (Array.isArray(a) ? a : []).map((x) => pool.find((q) => q.id === x?.id)).filter(Boolean).slice(0, max).map((q) => ({ ...q }));
     const o = { phase: r.phase, seed: String(r.seed || "").slice(0, 40), heroId: HERO_IDS.includes(r.heroId) ? r.heroId : "pinkle", diff: diffOf(r.diff), drawMode: r.drawMode === 3 ? 3 : 1, nextDrawMode: r.nextDrawMode === 3 ? 3 : 1, round: Math.max(1, Math.round(num(r.round, 999, 1))), maxRelics: Math.round(num(r.maxRelics, 12, 5)), refillsLeft: Math.round(num(r.refillsLeft, 99, 99)) };
-    ["daily", "dailyRanked", "vanguardPact", "omniMoveReady", "endlessMode", "isBoss", "freeRerollUsed"].forEach((k) => { o[k] = !!r[k]; });
+    ["daily", "dailyRanked", "beacon", "duel", "openCombo", "vanguardPact", "omniMoveReady", "endlessMode", "isBoss", "freeRerollUsed"].forEach((k) => { o[k] = !!r[k]; });
     ["ultCharge", "blessingBonus", "seedBonus", "rerollCount", "shuffleCount", "score", "targetScore", "coins", "totalScore", "lastBonus"].forEach((k) => { o[k] = num(r[k]); });
     o.bossGimmick = r.bossGimmick ? BOSS_GIMMICKS.find((b) => b.id === r.bossGimmick.id) || null : null;
     o.relics = from(RELIC_POOL, r.relics, 12); o.potions = from(POTION_POOL, r.potions, 60);
+    const rec = cleanRecord(r); o.log = rec.log; o.hit = rec.hit;
     o.shopBought = (Array.isArray(r.shopBought) ? r.shopBought : []).filter((x) => typeof x === "string");
     o.masterDeck = cards(r.masterDeck); o.stock = cards(r.stock); o.waste = cards(r.waste);
     o.foundations = Object.fromEntries(SUITS.map((k) => [k, cards(r.foundations?.[k])]));
@@ -2087,7 +2170,8 @@
     el.continueBtn.classList.toggle("hidden", !run);
     el.newRunBtn.classList.toggle("main", !run);
     if (run) el.continueInfo.textContent = `${run.round}라운드 ${Scene.region(run.round).name}, ${run.diff === "normal" ? "" : DIFFS[run.diff].name + ", "}${run.totalScore.toLocaleString()}점`;
-    el.dailyBtn.lastElementChild.textContent = saveData.dailyDate === today() ? "오늘 첫 판을 했습니다. 다시 하면 연습" : "하루 한 판, 모두 같은 카드 배열";
+    const ds = saveData.dayStreak;
+    el.dailyBtn.lastElementChild.textContent = saveData.dailyDate === today() ? `${ds > 1 ? `${ds}일째 이어 했습니다` : "오늘 첫 판을 했습니다"}. 다시 하면 연습` : saveData.dailyDate === dayBefore() && ds ? `${ds}일째 이어 가는 중, 오늘도 한 판` : "하루 한 판, 모두 같은 카드 배열";
     el.titleBest.textContent = saveData.bestScore ? `최고 기록 ${saveData.bestScore.toLocaleString()}점, ${saveData.bestRound}라운드` : "";
     SoundFX.setBGMMode("title");
   }
@@ -2107,25 +2191,35 @@
     el.seedRow.classList.toggle("hidden", daily); el.diffRow.classList.toggle("hidden", daily); paintDiff(); el.seedInput.value = "";
     el.starterGrid.innerHTML = "";
     STARTER_DECKS.forEach((h) => {
-      const b = document.createElement("button"), wins = saveData.heroWins?.[h.id] || 0; b.className = "starter-item";
-      b.innerHTML = `<img src="assets/portraits/${h.portrait}" alt=""><div><b>${h.name}${wins ? ` 👑${wins}` : ""}</b><p>${h.desc}</p><p><em>${h.ultName}</em> ${h.ultDesc}</p></div>`;
-      b.onclick = () => startRun(h);
-      el.starterGrid.appendChild(b);
+      const cell = document.createElement("div"), b = document.createElement("button"), g = document.createElement("button"), wins = saveData.heroWins[h.id];
+      cell.className = "starter-cell"; b.className = "starter-item"; g.className = "gear";
+      const draw = () => {
+        const k = daily ? 0 : gearOf(h.id), kit = k ? GEARS[h.id][k - 1] : null, open = [0, 1, 2].filter((x) => gearOpen(h.id, x));
+        b.innerHTML = `<img src="assets/portraits/${h.portrait}" alt=""><div><b>${h.name}${wins ? ` 👑${wins}` : ""}</b><p>${kit ? kit.desc + "로 시작" : h.desc}</p><p><em>${h.ultName}</em> ${h.ultDesc}</p></div>`;
+        g.disabled = open.length < 2;
+        g.innerHTML = open.length < 2 ? "6라운드를 통과하면 새 시작 짐이 열립니다" : `시작 짐 <b>${kit ? kit.name : "기본"}</b>, 눌러서 바꾸기${open.length < 3 ? "<small>세 번 승리하면 하나 더</small>" : ""}`;
+        g.onclick = () => { saveData.gear[h.id] = open[(open.indexOf(k) + 1) % open.length]; persistSave(); SoundFX.uiTap(); draw(); };
+      };
+      draw(); b.onclick = () => startRun(h);
+      cell.append(b); if (!daily) cell.append(g);
+      el.starterGrid.appendChild(cell);
     });
     openM("starterModal");
   }
+  const gearOf = (h) => (gearOpen(h, saveData.gear[h]) ? saveData.gear[h] : 0);
   const paintDiff = () => [...el.diffSeg.children].forEach((b) => b.classList.toggle("on", b.dataset.v === saveData.diff));
   el.diffSeg.onclick = (e) => { const v = e.target.dataset?.v; if (!v) return; saveData.diff = diffOf(v); persistSave(); SoundFX.uiTap(); paintDiff(); };
   function startRun(h) {
     clearPendingTimers(); endTutorial();
     const first = pickDaily && saveData.dailyDate !== today();
-    if (first) { saveData.dailyDate = today(); persistSave(); }
+    if (first) { saveData.dayStreak = saveData.dailyDate === dayBefore() ? saveData.dayStreak + 1 : 1; saveData.dayBest = Math.max(saveData.dayBest, saveData.dayStreak); saveData.dailyDate = today(); persistSave(); }
+    const k = pickDaily ? 0 : gearOf(h.id), kit = k ? GEARS[h.id][k - 1] : h;
     Object.assign(state, {
       seed: pickDaily ? `DAILY-${today()}` : el.seedInput.value.trim().replace(/^DAILY-/i, "D-") || randomSeedCode(), daily: pickDaily, dailyRanked: first, diff: pickDaily ? "normal" : saveData.diff, heroId: h.id, ultCharge: 35, maxRelics: 5, blessingBonus: 0,
-      vanguardPact: false, omniMoveReady: false, endlessMode: false, round: 1, coins: h.coins, drawMode: h.drawMode, nextDrawMode: h.drawMode, totalScore: 0, seedBonus: 0, shopBought: [], dayPosted: false, phase: "play",
-      relics: h.relicIds.map((id) => ({ ...RELIC_POOL.find((r) => r.id === id) })), potions: h.potionIds.map((id) => ({ ...POTION_POOL.find((p) => p.id === id) })), masterDeck: createMasterDeck()
+      vanguardPact: false, omniMoveReady: false, endlessMode: false, round: 1, coins: kit.coins, drawMode: kit.drawMode, nextDrawMode: kit.drawMode, totalScore: 0, seedBonus: 0, shopBought: [], dayPosted: false, beacon: false, duel: false, openCombo: false, log: [], hit: { p: 0, r: 0, t: "" }, phase: "play",
+      relics: kit.relicIds.map((id) => ({ ...RELIC_POOL.find((r) => r.id === id) })), potions: kit.potionIds.map((id) => ({ ...POTION_POOL.find((p) => p.id === id) })), masterDeck: createMasterDeck()
     });
-    [...h.relicIds, ...h.potionIds].forEach(discover);
+    [...kit.relicIds, ...kit.potionIds].forEach(discover);
     MODALS.forEach((m) => el[m].classList.add("hidden"));
     leaveTitle(); dealRound();
   }
@@ -2135,9 +2229,10 @@
     if (state.phase === "end") return;
     if (state.tutorial) return showTitle();
     clearPendingTimers(); clearTimeout(state.comboTimer); cancelPotion(); closeInspector(); dropRun();
+    if (state.phase === "play") logRound();
     state.phase = "end"; saveData.streak = 0;
     const record = state.totalScore > 0 && !(saveData.topRuns || []).some((r) => r.score >= state.totalScore);
-    saveData.topRuns = [...(saveData.topRuns || []), { date: today(), round: state.round, score: state.totalScore, hero: state.heroId, diff: state.diff }].sort((a, b) => b.score - a.score).slice(0, 10);
+    saveData.topRuns = [...(saveData.topRuns || []), { date: today(), round: state.round, score: state.totalScore, hero: state.heroId, diff: state.diff, ...cleanRecord(state) }].sort((a, b) => b.score - a.score).slice(0, 10);
     persistSave();
     if (!won) SoundFX.lose();
     SoundFX.setBGMMode("title");
@@ -2145,13 +2240,31 @@
     el.endTitle.textContent = won ? "멜리스의 구원자" : record ? "새 최고 기록" : "원정을 마쳤습니다";
     el.endDesc.textContent = reason;
     el.endStats.innerHTML = statHtml([["총점", state.totalScore.toLocaleString()], ["도달", `${state.round}라운드`], ["내 최고", saveData.bestScore.toLocaleString()]]);
+    el.endRecord.innerHTML = recordHtml(state);
     el.nickInput.value = saveData.nick || "";
     const can = state.totalScore > 0; el.postRow.classList.toggle("hidden", !can);
     el.postBtn.disabled = false; el.postNote.textContent = !can ? "" : state.dailyRanked ? "오늘의 원정 순위와 보통 순위에 함께 올라갑니다." : `${DIFFS[state.diff].name} 순위에 올라갑니다.`;
     openM("endModal", true);
   }
+  function recordHtml(r) {
+    const rec = cleanRecord(r), top = Math.max(1, ...rec.log.map((x) => x[1]));
+    if (!rec.log.length) return `<p class="note">라운드별 기록이 없는 옛 원정입니다.</p>`;
+    return `<h3>라운드별 점수</h3><ol class="rec">${rec.log.map(([n, sc, goal]) => `<li class="${sc < goal ? "fail" : n % 3 ? "" : "boss-row"}"><span>${n}</span><i><u style="width:${Math.max(2, Math.round((sc / top) * 100))}%"></u></i><b>${sc.toLocaleString()}</b><em>/ ${goal.toLocaleString()}</em></li>`).join("")}</ol>` +
+      (rec.hit.p ? `<p class="rec-line"><span>가장 큰 한 수</span><b>${rec.hit.t} ${rec.hit.p.toLocaleString()}점</b> <small>${rec.hit.r}라운드</small></p>` : "") +
+      (rec.relics.length ? `<p class="rec-line"><span>마지막 유물</span>${rec.relics.map((id) => { const q = RELIC_POOL.find((x) => x.id === id); return `<b>${q.icon} ${q.name}</b>`; }).join(" ")}</p>` : "");
+  }
+  // 결과 공유: 폰은 공유 창, PC 는 글 복사
+  el.shareBtn.onclick = async () => {
+    const marks = state.log.slice(-15).map(([n, sc, goal]) => (sc < goal ? "🟥" : n % 3 ? "🟩" : "👑")).join("");
+    const text = `S카드 ${state.daily ? `오늘의 원정 ${state.seed.slice(6)}${state.dailyRanked ? "" : " (연습)"}` : `원정 (${DIFFS[state.diff].name})`}\n${getCurrentHero().name}, ${state.round}라운드, ${state.totalScore.toLocaleString()}점\n${marks}${state.dailyRanked && saveData.dayStreak > 1 ? `\n${saveData.dayStreak}일째 이어 하는 중` : ""}\nhttps://hunterkmyp.github.io/scard/`;
+    if (isTouch && navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === "AbortError") return; } }
+    let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch (_) {}
+    if (!ok) { const t = document.createElement("textarea"); t.value = text; el.endModal.append(t); t.select(); try { ok = document.execCommand("copy"); } catch (_) {} t.remove(); }
+    SoundFX.uiTap(); toast(ok ? "결과를 복사했습니다" : "복사하지 못했습니다");
+  };
   el.postBtn.onclick = async () => {
-    const n = el.nickInput.value.trim().slice(0, 12);
+    const n = SCARD_RANK.cleanName(el.nickInput.value);
+    if (n && SCARD_RANK.badName(n)) { el.postNote.textContent = "순위에 쓸 수 없는 닉네임입니다. 다른 이름을 적어 주세요."; el.nickInput.focus(); return SoundFX.error(); }
     if (!n) { el.nickInput.focus(); return SoundFX.error(); }
     saveData.nick = n; persistSave();
     const rec = { n, s: state.totalScore, r: Math.min(99, state.round), h: state.heroId };
@@ -2167,7 +2280,15 @@
     const list = el.rankList, msg = (t) => { list.innerHTML = `<li class="msg">${t}</li>`; };
     const put = (rows) => { if (!rows.length) return msg("아직 기록이 없습니다."); list.innerHTML = ""; rows.forEach((r, i) => { const li = document.createElement("li"); li.innerHTML = `<span>${i + 1}</span><b></b><span>${r.r}라운드</span><strong>${r.s.toLocaleString()}</strong>`; li.querySelector("b").textContent = r.n; list.appendChild(li); }); };
     showRank.tab = tab;
-    if (tab === "me") return put((saveData.topRuns || []).map((r) => ({ n: r.diff === "normal" ? r.date : `${r.date} ${DIFFS[r.diff].name}`, r: r.round, s: r.score })));
+    if (tab === "me") {
+      put(saveData.topRuns.map((r) => ({ n: r.diff === "normal" ? r.date.slice(2) : `${r.date.slice(2)} ${DIFFS[r.diff].name}`, r: r.round, s: r.score })));
+      if (saveData.topRuns.length) [...list.children].forEach((li, i) => {
+        const r = saveData.topRuns[i], b = document.createElement("button"); b.className = "btn"; b.textContent = "보기"; li.classList.add("mine");
+        b.onclick = () => { el.recordTitle.textContent = `${r.date} 원정`; el.recordSub.textContent = `${STARTER_DECKS.find((h) => h.id === r.hero).name}, ${DIFFS[r.diff].name}, ${r.round}라운드, ${r.score.toLocaleString()}점`; el.recordBody.innerHTML = recordHtml(r); openM("recordModal"); };
+        li.appendChild(b);
+      });
+      return;
+    }
     msg("불러오는 중입니다.");
     try { const rows = await SCARD_RANK.top(tab === "day" ? SCARD_RANK.dayBoard(today()) : tab); if (showRank.tab === tab) put(rows); } catch (_) { if (showRank.tab === tab) msg("순위 서버에 연결하지 못했습니다."); }
   }
@@ -2207,6 +2328,7 @@
     Object.assign(state, {
       tutorial: 1, phase: "play", seed: "TUTORIAL", daily: false, dailyRanked: false, diff: "normal", heroId: "pinkle", ultCharge: 35, maxRelics: 5, blessingBonus: 0, vanguardPact: false, omniMoveReady: false, endlessMode: false,
       round: 1, isBoss: false, bossGimmick: null, refillsLeft: 99, coins: 0, drawMode: 1, nextDrawMode: 1, score: 0, totalScore: 0, targetScore: 500, seedBonus: 0, combo: 1, roundCleared: false, activePotionIndex: -1, history: [],
+      beacon: false, duel: false, openCombo: false, log: [], hit: { p: 0, r: 0, t: "" },
       relics: [], potions: [], tableau, stock, waste: [], foundations: { H: [], D: [], S: [], C: [] }, masterDeck: [...tableau.flat(), ...stock].map((x) => ({ ...x }))
     });
     MODALS.forEach((m) => el[m].classList.add("hidden"));
@@ -2224,6 +2346,13 @@
     const a = SoundFX.getConfig(); el.volMusic.value = a.muted ? 0 : a.music * 100; el.volSfx.value = a.muted ? 0 : a.sfx * 100;
     el.drawSeg.parentElement.classList.toggle("hidden", state.phase !== "play" || !!state.tutorial);
     [...el.suitSeg.children].forEach((b) => b.classList.toggle("on", (b.dataset.v === "4") === saveData.suit4));
+    el.backRow.innerHTML = "";
+    ["", ...HERO_IDS].forEach((h) => {
+      const b = document.createElement("button"), name = h ? STARTER_DECKS.find((x) => x.id === h).name.split(" ").pop() : "기본", open = backOpen(h);
+      b.className = `back-pick back-${h || "base"} ${saveData.back === h ? "on" : ""} ${open ? "" : "locked"}`; b.setAttribute("aria-label", `카드 뒷면 ${name}`); b.innerHTML = `<i class="card face-down"></i><span>${name}</span>`;
+      b.onclick = () => { if (!open) { SoundFX.error(); return toast(`${name} 영웅으로 승리하면 열립니다`); } saveData.back = h; persistSave(); paintBack(); SoundFX.cardFlip(); renderSettings(); };
+      el.backRow.appendChild(b);
+    });
     [...el.vibSeg.children].forEach((b) => b.classList.toggle("on", (b.dataset.v === "1") === saveData.vib));
     el.vibRow.classList.toggle("hidden", !(isTouch && navigator.vibrate));
     [...el.drawSeg.children].forEach((b) => b.classList.toggle("on", +b.dataset.v === state.nextDrawMode));
@@ -2240,6 +2369,8 @@
     renderSettings(); render({ still: true });
   };
   el.speedSeg.onclick = (e) => { const v = +e.target.dataset?.v; if (!v) return; state.speed = v; saveData.speed = v; persistSave(); SoundFX.uiTap(); renderSettings(); };
+  const paintBack = () => HERO_IDS.forEach((h) => el.game.classList.toggle(`back-${h}`, saveData.back === h && backOpen(h)));
+  paintBack();
   el.suitSeg.onclick = (e) => { const v = e.target.dataset?.v; if (!v) return; saveData.suit4 = v === "4"; persistSave(); app.classList.toggle("suit4", saveData.suit4); SoundFX.uiTap(); renderSettings(); };
   el.vibSeg.onclick = (e) => { const v = e.target.dataset?.v; if (!v) return; saveData.vib = v === "1"; persistSave(); SoundFX.foundation(); renderSettings(); };
   app.classList.toggle("suit4", saveData.suit4);
@@ -2276,7 +2407,7 @@
   // ==================== 단추 · 단축키 ====================
   document.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => closeM(b.closest(".modal").id)));
   document.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => openers[b.dataset.open]()));
-  ["menuModal", "setModal", "helpModal", "deckModal", "codexModal", "rankModal", "starterModal"].forEach((id) => el[id].addEventListener("click", (e) => { if (e.target === el[id]) closeM(id); }));
+  ["menuModal", "setModal", "helpModal", "deckModal", "codexModal", "rankModal", "starterModal", "recordModal"].forEach((id) => el[id].addEventListener("click", (e) => { if (e.target === el[id]) closeM(id); }));
   el.rankSeg.onclick = (e) => { if (e.target.dataset?.v) { SoundFX.uiTap(); showRank(e.target.dataset.v); } };
   el.continueBtn.onclick = continueRun;
   el.newRunBtn.onclick = () => begin(false);
@@ -2308,7 +2439,7 @@
     if (e.key === "Escape") {
       if (state.activePotionIndex >= 0) return el.cancelPotionBtn.click();
       if (!el.itemInspector.classList.contains("hidden")) return closeInspector();
-      const top = ["setModal", "helpModal", "codexModal", "rankModal", "deckModal", "starterModal", "menuModal"].find(isOpen);
+      const top = ["recordModal", "setModal", "helpModal", "codexModal", "rankModal", "deckModal", "starterModal", "menuModal"].find(isOpen);
       if (top) return closeM(top);
       if (state.phase === "play") openM("menuModal");
       return;
@@ -2327,5 +2458,5 @@
   state.speed = saveData.speed || 1;
   layout(); showTitle();
   document.fonts?.ready.then(relayout);
-  if (location.hash === "#dev" && location.protocol !== "https:") window.DEV = { state, cleanSave, cleanRun, DIFFS, render, startRun, STARTER_DECKS, moveCardsTo, drawFromStock, canStackFoundation, canStackTableau, getLayout: () => ({ ...L }), endGame, openShop, dealRound, triggerUltimate, hasProductiveMove, stepOneFoundationMove, RELIC_POOL, POTION_POOL, BOSS_GIMMICKS, bossFor };
+  if (location.hash === "#dev" && location.protocol !== "https:") window.DEV = { saveData, persistSave, MELIS_EVENTS, meet, GEARS, state, cleanSave, cleanRun, DIFFS, render, startRun, STARTER_DECKS, moveCardsTo, drawFromStock, canStackFoundation, canStackTableau, getLayout: () => ({ ...L }), endGame, openShop, dealRound, triggerUltimate, hasProductiveMove, stepOneFoundationMove, RELIC_POOL, POTION_POOL, BOSS_GIMMICKS, bossFor };
 })();
