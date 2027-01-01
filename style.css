@@ -311,3 +311,5 @@ input:not([type=range]) { flex: 1; min-width: 0; height: 46px; padding: 0 12px; 
 .rec-line { text-align: left; display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; } .rec-line span { color: var(--muted); flex: none; } .rec-line small { color: var(--muted); }
 .rank-list li.mine { grid-template-columns: 1.4em 1fr auto auto auto; align-items: center; } .rank-list li.mine .btn { min-height: 44px; padding: 4px 12px; font-size: .9em; }
 .end-record { margin-top: 14px; }
+/* 본 프로그램(Total Local Tool) 안에서는 오른쪽 아래 [메뉴] 손잡이 자리를 비움 */
+.hosted [data-layout=web] .side-b { padding-bottom: 60px; } .hosted [data-layout=land] .game { padding-bottom: 52px; } .hosted [data-layout=port] .side-b { padding-bottom: 52px; }
