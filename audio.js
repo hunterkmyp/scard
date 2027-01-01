@@ -2,13 +2,17 @@
 const SoundFX = (() => {
   const KEY = "melis_scard_audio_v1";
   const cfg = { music: 0.6, sfx: 0.8, muted: false };
-  try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (_) {}
+  try { // 망가진 저장값은 버림
+    const p = JSON.parse(localStorage.getItem(KEY)) || {};
+    ["music", "sfx"].forEach((k) => { if (typeof p[k] === "number" && p[k] >= 0 && p[k] <= 1) cfg[k] = p[k]; });
+    cfg.muted = p.muted === true;
+  } catch (_) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (_) {} };
 
   // ---- 배경음악: 요소 하나를 계속 써야 아이폰에서도 자동으로 곡이 바뀜 ----
   const bgm = new Audio();
   bgm.preload = "auto";
-  let want = "title", playing = "", unlocked = false, fadeId = 0, gapId = 0;
+  let want = "title", playing = "", unlocked = false, fadeId = 0, gapId = 0, blocked = false;
   let host = false; // 본 프로그램(Total Local Tool)의 소리 끄기
   const vol = () => (cfg.muted || host ? 0 : cfg.music);
   function fade(to, ms, done) {
@@ -25,7 +29,8 @@ const SoundFX = (() => {
     if (!unlocked || !vol() || document.hidden) return;
     if (playing !== want) { playing = want; bgm.src = `assets/music/${want}.mp3`; }
     bgm.volume = 0;
-    bgm.play().then(() => fade(vol(), 700)).catch(() => {});
+    blocked = false;
+    bgm.play().then(() => fade(vol(), 700)).catch((e) => { blocked = e.name === "NotAllowedError"; }); // 폰은 손을 뗄 때부터 소리를 허락함
   }
   bgm.addEventListener("ended", () => {
     if (want === "victory") want = "shop";
@@ -77,7 +82,7 @@ const SoundFX = (() => {
   const wob = (a = 0.05) => 1 + (Math.random() * 2 - 1) * a;
 
   function unlock() {
-    if (unlocked) { if (ctx && ctx.state !== "running") ctx.resume(); return; }
+    if (unlocked) { if (ctx && ctx.state !== "running") ctx.resume(); if (blocked) begin(); return; }
     unlocked = true; ensure(); begin();
   }
   ["pointerdown", "touchend", "keydown"].forEach((e) => window.addEventListener(e, unlock, { passive: true }));
