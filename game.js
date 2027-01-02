@@ -477,6 +477,9 @@
   // 다른 탭이나 설치한 앱에서 쌓은 기록을 읽어 와, 서로 덮어쓰지 않게 함
   let saveOk = true;
   function pullSave() { let t = null; try { t = localStorage.getItem(SAVE_KEY); } catch (_) {} if (!saveOk || !t || t === JSON.stringify(saveData)) return; Object.assign(saveData, loadSave()); }
+  let store = null; // 한 번만 확인
+  const canStore = () => (store === null ? (store = tryStore()) : store);
+  const tryStore = () => { try { localStorage.setItem("melis_scard_t", "1"); localStorage.removeItem("melis_scard_t"); return true; } catch (_) { return false; } };
   function persistSave() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); saveOk = true; } catch (_) { saveOk = false; }
   }
@@ -2183,7 +2186,16 @@
   const RUN_FIELDS = ["phase", "seed", "daily", "dailyRanked", "diff", "heroId", "ultCharge", "maxRelics", "blessingBonus", "vanguardPact", "omniMoveReady", "endlessMode", "round", "isBoss", "bossGimmick", "refillsLeft", "drawMode", "nextDrawMode", "seedBonus", "rerollCount", "freeRerollUsed", "shuffleCount", "score", "targetScore", "coins", "masterDeck", "stock", "waste", "foundations", "tableau", "relics", "potions", "totalScore", "shopBought", "shopHad", "lastBonus", "beacon", "duel", "openCombo", "comboHold", "log", "hit"];
   function saveRun() {
     if (state.tutorial || !["play", "shop", "route", "victory"].includes(state.phase)) return;
-    try { localStorage.setItem(RUN_KEY, JSON.stringify(Object.fromEntries(RUN_FIELDS.map((k) => [k, state[k]])))); } catch (_) {}
+    if (movedAway()) return leaveMoved();
+    const t = JSON.stringify(Object.fromEntries(RUN_FIELDS.map((k) => [k, state[k]])));
+    try { localStorage.setItem(RUN_KEY, t); myRun = t; } catch (_) {}
+  }
+  // 같은 원정을 창 두 개로 열었을 때: 나중에 진행한(또는 끝낸) 창이 주인. 이 창은 첫 화면으로 물러남
+  let myRun = null; // 이 창이 마지막으로 저장하거나 불러온 원정
+  function movedAway() { if (myRun === null) return false; try { return localStorage.getItem(RUN_KEY) !== myRun; } catch (_) { return false; } }
+  function leaveMoved() {
+    if (leaveMoved.on) return; leaveMoved.on = true; myRun = null;
+    setTimeout(() => { leaveMoved.on = false; showTitle(); toast("다른 창에서 진행한 원정입니다. 첫 화면에서 최신 상태로 이어 하세요", 4200); }, 0);
   }
   function cleanRun(r) {
     if (!r || typeof r !== "object" || !["play", "shop", "route", "victory"].includes(r.phase)) return null;
@@ -2208,10 +2220,10 @@
     return bad || !o.tableau || !o.masterDeck.length || !o.targetScore ? null : o;
   }
   function loadRun() { try { return cleanRun(JSON.parse(localStorage.getItem(RUN_KEY))); } catch (_) { return null; } }
-  const dropRun = () => { try { localStorage.removeItem(RUN_KEY); } catch (_) {} };
+  const dropRun = () => { myRun = null; try { localStorage.removeItem(RUN_KEY); } catch (_) {} };
 
   function showTitle() {
-    clearPendingTimers(); clearTimeout(state.comboTimer); state.phase = "title"; endTutorial(); cancelPotion(); closeInspector();
+    clearPendingTimers(); clearTimeout(state.comboTimer); state.phase = "title"; myRun = null; endTutorial(); cancelPotion(); closeInspector();
     MODALS.forEach((m) => el[m].classList.add("hidden"));
     el.ultCutin.classList.add("hidden");
     app.classList.add("on-title"); el.titleScreen.classList.remove("hidden");
@@ -2223,11 +2235,13 @@
     const ds = saveData.dayStreak;
     el.dailyBtn.lastElementChild.textContent = saveData.dailyDate === today() ? `${ds > 1 ? `${ds}일째 이어 했습니다` : "오늘 첫 판을 했습니다"}. 다시 하면 연습` : saveData.dailyDate === dayBefore() && ds ? `${ds}일째 이어 가는 중, 오늘도 한 판` : "하루 한 판, 모두 같은 카드 배열";
     el.titleBest.textContent = saveData.bestScore ? `최고 기록 ${saveData.bestScore.toLocaleString()}점, ${saveData.bestRound}라운드` : "";
+    if (!canStore()) el.titleBest.textContent = "이 브라우저가 저장을 막아, 창을 닫으면 기록이 사라집니다.";
     SoundFX.setBGMMode("title");
   }
   function leaveTitle() { app.classList.remove("on-title"); el.titleScreen.classList.add("hidden"); layout(); }
   function continueRun() {
     const run = loadRun(); if (!run) return showTitle();
+    try { myRun = localStorage.getItem(RUN_KEY); } catch (_) {}
     Object.assign(state, run, { history: [], combo: run.comboHold ? 3 : 1, roundCleared: run.phase !== "play", activePotionIndex: -1 });
     leaveTitle(); render({ still: true });
     SoundFX.setBGMMode(state.isBoss ? "boss" : Scene.region(state.round).bgm);
@@ -2260,7 +2274,7 @@
   const paintDiff = () => [...el.diffSeg.children].forEach((b) => b.classList.toggle("on", b.dataset.v === saveData.diff));
   el.diffSeg.onclick = (e) => { const v = e.target.dataset?.v; if (!v) return; saveData.diff = diffOf(v); persistSave(); SoundFX.uiTap(); paintDiff(); };
   function startRun(h) {
-    clearPendingTimers(); endTutorial();
+    clearPendingTimers(); endTutorial(); myRun = null;
     const first = pickDaily && saveData.dailyDate !== today();
     if (first) { saveData.dayStreak = saveData.dailyDate === dayBefore() ? saveData.dayStreak + 1 : 1; saveData.dayBest = Math.max(saveData.dayBest, saveData.dayStreak); saveData.dailyDate = today(); persistSave(); }
     const k = pickDaily ? 0 : gearOf(h.id), kit = k ? GEARS[h.id][k - 1] : h;
@@ -2278,6 +2292,7 @@
   function endGame(reason, won) {
     if (state.phase === "end") return;
     if (state.tutorial) return showTitle();
+    if (movedAway()) return leaveMoved(); // 다른 창에서 이미 끝냈거나 더 나아간 원정
     clearPendingTimers(); clearTimeout(state.comboTimer); cancelPotion(); closeInspector(); dropRun();
     if (state.phase === "play") logRound(); else keepBest();
     state.phase = "end"; saveData.streak = 0;
@@ -2380,7 +2395,7 @@
   }
   function endTutorial() { state.tutorial = null; el.tutBar.classList.add("hidden"); document.querySelectorAll(".tut-glow").forEach((n) => n.classList.remove("tut-glow")); }
   function startTutorial(daily = false) {
-    saveRun(); clearPendingTimers(); pickDaily = daily;
+    saveRun(); myRun = null; clearPendingTimers(); pickDaily = daily;
     saveData.seenHelp = true; persistSave();
     const c = (t, up = true) => ({ id: `t_${t}`, suit: t[0], rank: +t.slice(1), faceUp: up, enchant: null });
     const tableau = [[c("D1", false), c("H9")], [c("C8")], [c("S10")], [c("C3", false), c("H13")], [c("H4", false), c("S6")], [c("S2", false), c("C11")], [c("D7", false), c("S12")]];
@@ -2520,8 +2535,8 @@
   document.addEventListener("gesturestart", (e) => e.preventDefault());
 
   // 다른 탭의 기록 · 자정이 지난 날짜를 첫 화면에 반영
-  const freshen = () => { if (document.hidden) return; pullSave(); if (state.phase === "title" && !anyOpen() && el.itemInspector.classList.contains("hidden")) showTitle(); };
-  window.addEventListener("storage", (e) => { if (e.key === SAVE_KEY) pullSave(); if (!document.hidden) freshen(); });
+  const freshen = () => { if (document.hidden) return; pullSave(); if (["play", "shop", "route", "victory"].includes(state.phase) && !state.tutorial && movedAway()) return leaveMoved(); if (state.phase === "title" && !anyOpen() && el.itemInspector.classList.contains("hidden")) showTitle(); };
+  window.addEventListener("storage", (e) => { if (e.key !== SAVE_KEY && e.key !== RUN_KEY && e.key !== null) return; pullSave(); freshen(); });
   document.addEventListener("visibilitychange", freshen); window.addEventListener("pageshow", (e) => { if (e.persisted) freshen(); });
 
   state.speed = saveData.speed || 1;
