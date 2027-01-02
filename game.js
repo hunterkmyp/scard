@@ -474,8 +474,11 @@
   }
   function loadSave() { let p = null; try { p = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (_) {} return cleanSave(p); }
   const saveData = loadSave();
+  // 다른 탭이나 설치한 앱에서 쌓은 기록을 읽어 와, 서로 덮어쓰지 않게 함
+  let saveOk = true;
+  function pullSave() { let t = null; try { t = localStorage.getItem(SAVE_KEY); } catch (_) {} if (!saveOk || !t || t === JSON.stringify(saveData)) return; Object.assign(saveData, loadSave()); }
   function persistSave() {
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (_) {}
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); saveOk = true; } catch (_) { saveOk = false; }
   }
   function discover(id) {
     if (id && !state.tutorial && !saveData.discovered.includes(id)) {
@@ -1776,6 +1779,7 @@
         applyPotionToCard(card, d); return;
       }
       if (!drag) {
+        if (dragLive) { pid = null; nodes = []; return; } // 다른 손가락이 카드를 끄는 중
         reset();
         if (card.chained) return chainInfo(card, d);
         if (zone !== "foundation") tryAutoMove(zone, col, idx, { currentTarget: d });
@@ -2330,6 +2334,7 @@
       el.postNote.textContent = late ? "날짜가 지나 오늘의 원정 순위에는 못 올리고, 보통 순위에만 올렸습니다." : done === "kept" ? "순위에 더 높은 내 기록이 있어 그대로 두었습니다." : "순위에 올렸습니다."; el.postRow.classList.add("hidden"); SoundFX.award();
     } catch (e) { if (!here()) return; el.postBtn.disabled = false; el.postNote.textContent = `${e.status === 403 ? "순위 서버가 기록을 받지 않았습니다. 30초 뒤에 다시 눌러 보세요." : "순위 서버에 연결하지 못했습니다."} 기록은 이 기기에 남아 있습니다.`; SoundFX.error(); }
   };
+  el.nickInput.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && !el.postBtn.disabled) { e.preventDefault(); el.nickInput.blur(); el.postBtn.click(); } });
   async function showRank(tab) {
     [...el.rankSeg.children].forEach((b) => b.classList.toggle("on", b.dataset.v === tab));
     const list = el.rankList, msg = (t) => { list.innerHTML = `<li class="msg">${t}</li>`; };
@@ -2415,7 +2420,10 @@
     el.fullRow.classList.toggle("hidden", !canFull); el.fullBtn.textContent = isFull() ? "전체화면 끄기" : "전체화면";
     el.setNote.textContent = !canFull && isTouch && !navigator.standalone ? "아이폰은 공유 단추에서 ‘홈 화면에 추가’를 하면 전체화면으로 열립니다." : "";
   }
-  const vol = (fn) => (e) => { if (SoundFX.isMuted()) SoundFX.toggleMute(); fn(e.target.value / 100); };
+  const vol = (fn) => (e) => {
+    const v = e.target.value / 100;
+    if (SoundFX.isMuted()) { SoundFX.toggleMute(); fn(v); renderSettings(); } else fn(v); // 소리를 다시 켜면 다른 막대도 제자리로
+  };
   el.volMusic.oninput = vol(SoundFX.setMusic); el.volSfx.oninput = vol(SoundFX.setSfx); el.volSfx.onchange = () => SoundFX.foundation();
   el.drawSeg.onclick = (e) => {
     const v = +e.target.dataset?.v; if (!v) return;
@@ -2499,7 +2507,7 @@
       if (state.phase === "play") openM("menuModal");
       return;
     }
-    if (e.code === "KeyM") { toast(SoundFX.toggleMute() ? "소리를 껐습니다" : "소리를 켰습니다"); return; }
+    if (e.code === "KeyM") { toast(SoundFX.toggleMute() ? "소리를 껐습니다" : "소리를 켰습니다"); if (isOpen("setModal")) renderSettings(); return; }
     if (state.phase !== "play" || anyOpen()) return;
     const act = { Space: drawFromStock, KeyD: drawFromStock, KeyZ: undo, KeyQ: triggerUltimate, KeyF: showSmartHint, KeyA: runAutoFinish }[e.code];
     if (act) { e.preventDefault(); act(); }
@@ -2509,6 +2517,11 @@
   window.addEventListener("resize", relayout);
   document.addEventListener("contextmenu", (e) => { if (e.target.closest?.(".game")) e.preventDefault(); });
   document.addEventListener("gesturestart", (e) => e.preventDefault());
+
+  // 다른 탭의 기록 · 자정이 지난 날짜를 첫 화면에 반영
+  const freshen = () => { if (document.hidden) return; pullSave(); if (state.phase === "title" && !anyOpen() && el.itemInspector.classList.contains("hidden")) showTitle(); };
+  window.addEventListener("storage", (e) => { if (e.key === SAVE_KEY) pullSave(); if (!document.hidden) freshen(); });
+  document.addEventListener("visibilitychange", freshen); window.addEventListener("pageshow", (e) => { if (e.persisted) freshen(); });
 
   state.speed = saveData.speed || 1;
   layout(); showTitle();
