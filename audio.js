@@ -48,7 +48,18 @@ const SoundFX = (() => {
   let ctx = null, out = null;
   const buf = {}, last = {};
   function ensure() {
-    if (ctx) { if (ctx.state !== "running") ctx.resume(); return ctx; }
+    if (ctx) { wake(); return ctx; }
+    return build();
+  }
+  // 아이폰은 전화 · 시리가 끼어들면 소리 장치가 멈춤: 손댈 때마다 깨우고, 2초 넘게 안 깨어나면 새로 만듦
+  let asleep = 0;
+  function wake(tap) {
+    if (!ctx || ctx.state === "running") { asleep = 0; return; }
+    ctx.resume().catch(() => {});
+    if (!asleep) asleep = performance.now();
+    else if (tap && performance.now() - asleep > 2000) { asleep = 0; const old = ctx; ctx = null; old.close?.()?.catch?.(() => {}); for (const k in last) delete last[k]; build(); }
+  }
+  function build() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     ctx = new AC();
@@ -82,13 +93,13 @@ const SoundFX = (() => {
   const wob = (a = 0.05) => 1 + (Math.random() * 2 - 1) * a;
 
   function unlock() {
-    if (unlocked) { if (ctx && ctx.state !== "running") ctx.resume(); if (blocked) begin(); return; }
+    if (unlocked) { wake(true); if (blocked || (bgm.paused && !bgm.ended && playing && vol())) begin(); return; }
     unlocked = true; ensure(); begin();
   }
   ["pointerdown", "touchend", "keydown"].forEach((e) => window.addEventListener(e, unlock, { passive: true }));
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) { clearInterval(fadeId); clearTimeout(gapId); bgm.pause(); ctx?.suspend(); }
-    else if (unlocked) { ctx?.resume(); begin(); }
+    if (document.hidden) { clearInterval(fadeId); clearTimeout(gapId); bgm.pause(); ctx?.suspend().catch(() => {}); asleep = 0; }
+    else if (unlocked) { wake(); begin(); }
   });
 
   window.SCARD_HOST_MUTE = (on) => { if (host === !!on) return; host = !!on; clearInterval(fadeId); clearTimeout(gapId); if (host) bgm.pause(); else begin(); };

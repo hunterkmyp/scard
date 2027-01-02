@@ -448,7 +448,7 @@
     normal: { name: "보통", base: 280, grow: 1.45, board: "all" },
     hard: { name: "어려움", base: 320, grow: 1.52, board: "hard" }
   };
-  const diffOf = (d) => (Object.hasOwn(DIFFS, d) ? d : "normal"), dateStr = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "");
+  const diffOf = (d) => (Object.prototype.hasOwnProperty.call(DIFFS, d) ? d : "normal"), dateStr = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "");
   // 원정 기록: log = [라운드, 점수, 목표], hit = 가장 큰 한 수
   const cleanRecord = (r) => ({
     log: (Array.isArray(r?.log) ? r.log : []).filter((x) => Array.isArray(x) && x.length === 3).slice(-60).map((x) => x.map((v) => Math.round(num(v)))),
@@ -2461,10 +2461,11 @@
     });
   };
 
-  const goFull = () => root.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+  let fullFail = 0; // 전체화면이 안 되는 기기에서 누를 때마다 다시 청하지 않게
+  const goFull = () => Promise.resolve(root.requestFullscreen({ navigationUI: "hide" })).then(() => { fullFail = 0; }, () => { fullFail++; });
   el.fullBtn.onclick = () => (isFull() ? (offFull = true, document.exitFullscreen()) : (offFull = false, goFull()));
   let offFull = false; // 폰은 손을 대면 전체화면, 설정에서 끈 경우만 예외
-  if (isTouch && canFull) window.addEventListener("click", (e) => { if (!isFull() && !offFull && !e.target.closest?.("#fullBtn, #shareBtn, #importBtn, #exportBtn")) goFull(); }, true);
+  if (isTouch && canFull) window.addEventListener("click", (e) => { if (!isFull() && !offFull && fullFail < 2 && !e.target.closest?.("#fullBtn, #shareBtn, #importBtn, #exportBtn")) goFull(); }, true);
   document.addEventListener("fullscreenchange", () => { if (isOpen("setModal")) renderSettings(); });
 
   // ==================== 단추 · 단축키 ====================
