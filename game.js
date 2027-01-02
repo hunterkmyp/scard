@@ -1693,8 +1693,12 @@
   const MODALS = ["menuModal", "setModal", "helpModal", "deckModal", "codexModal", "rankModal", "starterModal", "shopModal", "routeModal", "victoryModal", "endModal", "recordModal"];
   const isOpen = (id) => !el[id].classList.contains("hidden");
   const anyOpen = () => MODALS.some(isOpen);
+  // 화면이 바뀐 직후에 이어서 눌린 것은 버림: 두 번 빠르게 누르면 다음 화면의 단추까지 눌렸음
+  let shownAt = -1000;
+  const fresh = () => { shownAt = performance.now(); };
+  window.addEventListener("click", (e) => { if (e.detail && e.timeStamp < shownAt + 350 && e.target.closest?.(".modal")) { e.stopPropagation(); e.preventDefault(); } }, true);
   function openM(id, quiet) {
-    closeInspector();
+    closeInspector(); fresh();
     el[id].classList.remove("hidden");
     app.appendChild(el[id]); // 나중에 연 창이 위로
     const box = el[id].firstElementChild; box.scrollTop = 0;
@@ -2148,7 +2152,7 @@
     if (msg) later(() => toast(msg, 3000), state.isBoss ? 1600 : 500);
   }
   function meet(ev, nextRound) {
-    SoundFX.eventChime();
+    SoundFX.eventChime(); fresh();
     el.routePortrait.src = `assets/portraits/${ev.portrait}`; el.routePortrait.classList.remove("hidden");
     el.routeTitle.textContent = ev.name; el.routeSub.textContent = "하나를 고르세요.";
     el.routeStory.textContent = ev.story; el.routeStory.classList.remove("hidden");

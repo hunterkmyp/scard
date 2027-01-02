@@ -222,7 +222,7 @@ kbd { font: 700 12px/1 "SC Body", sans-serif; padding: 4px 6px; border-radius: 4
 .card-box header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; } .card-box header > div:first-of-type { flex: 1; min-width: 0; }
 .card-box h2 { font-size: 1.5em; line-height: 1.25; color: #ffe2a6; } .card-box h3 { font-size: 1.02em; color: var(--brass); margin: 16px 0 6px; }
 .sub { color: var(--muted); font-size: .94em; } .quote { font-size: .96em; color: #f3e2bf; }
-.card-box footer { display: flex; flex-wrap: wrap; gap: 9px; justify-content: flex-end; margin-top: 16px; align-items: center; position: sticky; bottom: -18px; padding: 10px 0 18px; margin-bottom: -18px; background: linear-gradient(transparent, #1d130d 24%); } .card-box.center footer { justify-content: center; } .card-box footer .main { flex: 1 1 130px; max-width: 240px; } .card-box footer b { flex: 1; }
+.card-box footer { display: flex; flex-wrap: wrap; gap: 9px; justify-content: flex-end; margin-top: 16px; align-items: center; position: sticky; bottom: -18px; padding: 10px 0 18px; margin-bottom: -18px; background: linear-gradient(transparent, #1d130d 10px); } .card-box.center footer { justify-content: center; } .card-box footer .main { flex: 1 1 130px; max-width: 240px; } .card-box footer b { flex: 1; }
 .npc > img { width: 78px; height: 96px; object-fit: cover; object-position: 50% 8%; border-radius: 8px; border: 1px solid #96703a; flex: none; }
 .npc .purse { font-size: 1.25em; }
 .menu-list { display: grid; gap: 8px; }
